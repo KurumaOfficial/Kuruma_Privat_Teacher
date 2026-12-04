@@ -20,7 +20,6 @@ import (
 
 const DateLayout = "2006-01-02"
 const Duration = time.Hour
-const Cutoff = 4 * time.Hour
 
 var Oslo = func() *time.Location {
 	loc, err := time.LoadLocation("Europe/Oslo")
@@ -309,7 +308,6 @@ type Day struct {
 func Available(s *State, now, from, to time.Time) []Day {
 	today := Today(now)
 	last := today.AddDate(0, 0, 364)
-	cutoff := now.Add(Cutoff)
 	blocks := make(map[string]bool, len(s.Blocks))
 	for _, b := range s.Blocks {
 		if b.Active {
@@ -319,7 +317,7 @@ func Available(s *State, now, from, to time.Time) []Day {
 	// Index confirmed intervals by each local day that they intersect.
 	occupied := make(map[string][]Booking)
 	for _, b := range s.Bookings {
-		if b.Status != "confirmed" || b.EndAt.Before(cutoff) {
+		if b.Status != "confirmed" || !b.EndAt.After(now) {
 			continue
 		}
 		d1 := b.StartAt.In(Oslo).Format(DateLayout)
@@ -347,7 +345,7 @@ func Available(s *State, now, from, to time.Time) []Day {
 				continue
 			}
 			end := start.Add(Duration)
-			available := !start.Before(cutoff)
+			available := start.After(now)
 			if available {
 				eligible++
 				lastDay := end.Add(-time.Nanosecond).In(Oslo).Format(DateLayout)

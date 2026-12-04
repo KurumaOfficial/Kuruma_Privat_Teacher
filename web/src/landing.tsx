@@ -1,11 +1,10 @@
+import { CalendarDays, ClipboardCheck, Clock, Tag } from 'lucide-react';
 import { Brand, LanguagePicker, useLocale } from './ui';
 import { lessonPrice } from './i18n';
 
 export function Header() {
-  const { t } = useLocale();
   return <header className="top"><div className="wrap top-inner">
-    <Brand href="#book"/>
-    <nav className="tabs public-tab" aria-label={t('nav')}><a className="tab active" href="#book" aria-current="page">{t('book')}</a></nav>
+    <Brand/>
     <div className="top-tools"><LanguagePicker/></div>
   </div></header>;
 }
@@ -14,7 +13,7 @@ export function Overview({ count }: { count?: number }) {
   const { t } = useLocale();
   return <section className="overview">
     <div><div className="eyebrow">{t('hero')}</div><h1>{t('title')}</h1><p>{t('description')}</p>
-      <div className="hero-price"><span className="price-mark" aria-hidden="true">●</span><strong>{lessonPrice}</strong>
+      <div className="hero-price"><Tag className="price-mark" size={16} aria-hidden="true"/><strong>{lessonPrice}</strong>
         <span>{t('perHour')}</span><span className="price-divider" aria-hidden="true"/><span>{t('bothModes')}</span></div>
     </div>
     <div className="summary-mini" role="status">
@@ -30,8 +29,11 @@ export function Steps() {
   return <section aria-labelledby="steps-title">
     <h2 className="section-caption" id="steps-title">{t('how')}</h2>
     <div className="steps">
-      {([['step1','step1Description'], ['step2','step2Description'], ['step3','step3Description']] as const).map(([title, detail], index) =>
-        <div key={title} className="step"><small aria-hidden="true">{index + 1}</small><div><strong>{t(title)}</strong><p>{t(detail)}</p></div></div>)}
+      {([['step1', 'step1Description', CalendarDays], ['step2', 'step2Description', Clock], ['step3', 'step3Description', ClipboardCheck]] as const)
+        .map(([title, detail, Icon]) => <div key={title} className="step">
+          <span className="step-icon"><Icon size={17} aria-hidden="true"/></span>
+          <div><strong>{t(title)}</strong><p>{t(detail)}</p></div>
+        </div>)}
     </div>
   </section>;
 }

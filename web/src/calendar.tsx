@@ -1,4 +1,5 @@
 import { useMemo, useRef, type KeyboardEvent } from 'react';
+import { ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
 import { asDate, dayNames, labelDate, shift, weekday } from './dates';
 import { lessonPrice, type TextKey } from './i18n';
 import { Feedback, useLocale } from './ui';
@@ -38,8 +39,8 @@ export function Heatmap({ start, today, days, offset, selected, busy, error, onO
     <div className="p-head">
       <div><h2 className="p-title" id="availability-title">{t('availability')}</h2><p className="p-sub">{t('availabilitySub')}</p></div>
       <div className="panel-action">
-        <button type="button" className="iconbtn" aria-label={t('previous')} title={t('previous')} onClick={() => onOffset(-4)} disabled={offset === 0}>←</button>
-        <button type="button" className="iconbtn" aria-label={t('next')} title={t('next')} onClick={() => onOffset(4)} disabled={offset === 26}>→</button>
+        <button type="button" className="iconbtn" aria-label={t('previous')} title={t('previous')} onClick={() => onOffset(-4)} disabled={offset === 0}><ChevronLeft size={19} aria-hidden="true"/></button>
+        <button type="button" className="iconbtn" aria-label={t('next')} title={t('next')} onClick={() => onOffset(4)} disabled={offset === 26}><ChevronRight size={19} aria-hidden="true"/></button>
       </div>
     </div>
     <div className="p-body">
@@ -70,7 +71,7 @@ export function Heatmap({ start, today, days, offset, selected, busy, error, onO
         <div className="legend">{legend.map((status) => <span key={status} className="legend-item"><i className={'sq ' + status} aria-hidden="true"/>{t(status)}</span>)}</div>
         <span className="range">{labelDate(start, 'period', lang)} — {labelDate(shift(start, 181), 'period', lang)}</span>
       </div>
-      <div className="banner-note"><strong aria-hidden="true">ⓘ</strong><span>{t('timeZone')}</span></div>
+      <div className="banner-note"><Info size={17} aria-hidden="true"/><span>{t('timeZone')}</span></div>
     </div>
   </section>;
 }
@@ -85,7 +86,7 @@ export function Slots({ day, selectedTime, onSelect, onBook, onClose }: {
     <div className="p-head"><h2 className="p-title" id="time-title">{t('selectTime')}</h2>
       <div className="panel-action">
         {day && <span className={'tag ' + day.status}>{t(day.status)}</span>}
-        {onClose && <button type="button" className="xbtn" aria-label={t('close')} onClick={onClose}>×</button>}
+        {onClose && <button type="button" className="xbtn" aria-label={t('close')} onClick={onClose}><X size={18} aria-hidden="true"/></button>}
       </div>
     </div>
     <div className="p-body">

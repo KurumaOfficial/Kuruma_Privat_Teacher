@@ -15,7 +15,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-//go:embed all:bundle
+//go:embed all:bundle branding/*.svg
 var bundle embed.FS
 
 type fileAsset struct {
@@ -24,6 +24,7 @@ type fileAsset struct {
 }
 type assets struct {
 	home, signIn, console fileAsset
+	logo, favicon         fileAsset
 	public, login, admin  map[string]fileAsset
 }
 
@@ -57,6 +58,13 @@ func CheckBundle() error {
 
 func loadAssets(contactEmail string) (*assets, error) {
 	var result assets
+	for name, asset := range map[string]*fileAsset{"kuruma-logo.svg": &result.logo, "kuruma-icon.svg": &result.favicon} {
+		data, err := bundle.ReadFile("branding/" + name)
+		if err != nil {
+			return nil, err
+		}
+		*asset = newAsset(name, data)
+	}
 	for _, site := range []struct {
 		dir    string
 		page   *fileAsset
@@ -146,8 +154,9 @@ func (s *server) adminPage(c fiber.Ctx) error {
 	}
 	return s.web.signIn.send(c, "no-store")
 }
+func (s *server) brandLogo(c fiber.Ctx) error {
+	return s.web.logo.send(c, "public, max-age=86400")
+}
 func (s *server) favicon(c fiber.Ctx) error {
-	c.Type("svg")
-	c.Set(fiber.HeaderCacheControl, "public, max-age=86400")
-	return c.SendString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x2="100%" y2="100%"><stop stop-color="#b5f2cb"/><stop offset=".54" stop-color="#addef6"/><stop offset="1" stop-color="#c6b5ff"/></linearGradient></defs><rect width="64" height="64" rx="21" fill="url(#g)"/><rect x="17" y="17" width="14" height="14" rx="3" fill="#242633"/><rect x="34" y="17" width="14" height="14" rx="3" fill="#fff"/></svg>`)
+	return s.web.favicon.send(c, "public, max-age=86400")
 }

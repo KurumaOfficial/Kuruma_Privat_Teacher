@@ -21,7 +21,7 @@ func instant(t *testing.T, value string) time.Time {
 	}
 	return got
 }
-func TestOsloCutoffDSTAndHorizon(t *testing.T) {
+func TestOsloAvailabilityDSTAndHorizon(t *testing.T) {
 	for _, tc := range []struct {
 		label, date, time string
 		valid             bool
@@ -42,11 +42,11 @@ func TestOsloCutoffDSTAndHorizon(t *testing.T) {
 	s := NewState()
 	d := date(t, "2027-03-26")
 	start, _ := LocalStart(d, "16:00")
-	if !Available(s, start.Add(-4*time.Hour), d, d)[0].Slots[0].Available {
-		t.Fatal("four hour boundary closed")
+	if !Available(s, start.Add(-time.Second), d, d)[0].Slots[0].Available {
+		t.Fatal("slot closed a second before lesson")
 	}
-	if Available(s, start.Add(-4*time.Hour+time.Second), d, d)[0].Slots[0].Available {
-		t.Fatal("four hours minus one second left open")
+	if Available(s, start, d, d)[0].Slots[0].Available {
+		t.Fatal("slot still open when lesson starts")
 	}
 	now := instant(t, "2027-03-26T23:30:00Z")
 	today := Today(now)

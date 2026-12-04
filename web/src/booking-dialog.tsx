@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { CalendarPlus, Check, ChevronDown, MapPin, Video, X } from 'lucide-react';
 import { labelDate } from './dates';
 import { APIError, json, message } from './http';
 import { lessonPrice } from './i18n';
@@ -11,7 +12,7 @@ type Confirmation = {
   calendarUrl: string;
   emailStatus: 'pending' | 'sent' | 'failed' | 'disabled';
 };
-type Draft = DayTime & { name: string; phone: string; mode: Mode; email: string; topic: string; note: string };
+type Draft = DayTime & { name: string; phone: string; mode: Mode; email: string; note: string };
 export type Attempt = { key: string; data: Draft };
 const mapURL = 'https://maps.app.goo.gl/Uo837bdpJbj539wZ8';
 const mapEmbed = 'https://www.google.com/maps?q=59.981369%2C12.120114&z=15&output=embed';
@@ -37,7 +38,7 @@ export function BookingDialog({ slot, onClose, onRefresh, attempt, restoreId }: 
   const phone = useRef<HTMLInputElement>(null);
   const previous = attempt.current?.data;
   const draft = previous?.date === slot.date && previous.time === slot.time ? previous : undefined;
-  const [form, setForm] = useState(() => ({ name: draft?.name ?? '', phone: draft?.phone ?? '', email: draft?.email ?? '', topic: draft?.topic ?? '', note: draft?.note ?? '', mode: draft?.mode ?? 'online' as Mode }));
+  const [form, setForm] = useState(() => ({ name: draft?.name ?? '', phone: draft?.phone ?? '', email: draft?.email ?? '', note: draft?.note ?? '', mode: draft?.mode ?? 'online' as Mode }));
   const displayDate = labelDate(slot.date, 'long', lang) + ' · ' + slot.time + ' · Europe/Oslo';
   const update = (key: keyof typeof form, value: string) => setForm((input) => ({ ...input, [key]: value }));
 
@@ -48,7 +49,7 @@ export function BookingDialog({ slot, onClose, onRefresh, attempt, restoreId }: 
     if (busy || conflict) return;
     const data: Draft = {
       ...slot, mode: form.mode, phone: normalizePhone(form.phone), name: form.name.trim(),
-      email: form.email.trim(), topic: form.topic.trim(), note: form.note.trim(),
+      email: form.email.trim(), note: form.note.trim(),
     };
     setValidation(undefined);
     setProblem(undefined);
@@ -72,18 +73,18 @@ export function BookingDialog({ slot, onClose, onRefresh, attempt, restoreId }: 
       setProblem(error);
     } finally { setBusy(false); }
   }
-  const closeButton = <button type="button" className="xbtn" aria-label={t('close')} disabled={busy} onClick={onClose}>×</button>;
+  const closeButton = <button type="button" className="xbtn" aria-label={t('close')} disabled={busy} onClick={onClose}><X size={18} aria-hidden="true"/></button>;
   return <Modal busy={busy} onClose={onClose} restoreId={restoreId}>
     {result ? <div className="success">
       <div className="dlg-head"><div><div className="eyebrow">{t('done')}</div><h2 id="dlg-title" ref={title} tabIndex={-1}>{t('created')}</h2></div>{closeButton}</div>
       <div className="dlg-body">
-        <div className="ok-mark" aria-hidden="true">✓</div><p>{t(result.emailStatus)}</p>
+        <div className="ok-mark"><Check size={29} aria-hidden="true"/></div><p>{t(result.emailStatus)}</p>
         <div className="ticket"><b>{displayDate}</b><span>{normalizePhone(form.phone)}</span><span>{t(form.mode)}</span>
           <span>{t('cost') + ' · ' + lessonPrice + ' / ' + t('durationValue')}</span>
           {form.mode === 'inperson' && <a className="success-location" href={mapURL} target="_blank" rel="noreferrer">{t('openMap')}</a>}
         </div>
         <div className="success-buttons">
-          <a href={result.calendarUrl} className="btn accent full" download>{t('calendar')}</a>
+          <a href={result.calendarUrl} className="btn accent full" download><CalendarPlus size={17} aria-hidden="true"/>{t('calendar')}</a>
           <button type="button" className="btn full" onClick={onClose}>{t('back')}</button>
         </div>
       </div>
@@ -97,7 +98,7 @@ export function BookingDialog({ slot, onClose, onRefresh, attempt, restoreId }: 
             <div className="mode-grid">
               {(['online', 'inperson'] as const).map((mode) => <label key={mode} className="mode-option">
                 <input type="radio" name="lesson-mode" value={mode} checked={form.mode === mode} onChange={() => setForm((state) => ({ ...state, mode }))}/>
-                <span className="mode-content"><span className="mode-symbol" aria-hidden="true">{mode === 'online' ? '◈' : '⌖'}</span>
+                <span className="mode-content"><span className="mode-symbol" aria-hidden="true">{mode === 'online' ? <Video size={19}/> : <MapPin size={19}/>}</span>
                   <strong>{t(mode)}</strong><small>{t(mode === 'online' ? 'onlineHelp' : 'inpersonHelp')}</small></span>
               </label>)}
             </div>
@@ -114,13 +115,10 @@ export function BookingDialog({ slot, onClose, onRefresh, attempt, restoreId }: 
           <div className="field"><label htmlFor="student-phone">{t('phone')}</label>
             <input ref={phone} className="field-input" id="student-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={32} required disabled={busy}
               value={form.phone} onChange={(event) => update('phone', event.target.value)} placeholder="+47"/></div>
-          <div className="field"><label htmlFor="student-topic">{t('topic')}</label>
-            <input className="field-input" id="student-topic" maxLength={240} disabled={busy}
-              value={form.topic} onChange={(event) => update('topic', event.target.value)} placeholder={t('topicPlaceholder')}/></div>
           <div className="field"><label htmlFor="student-note">{t('note')}</label>
             <textarea className="field-input" id="student-note" maxLength={1200} disabled={busy}
               value={form.note} onChange={(event) => update('note', event.target.value)} placeholder={t('notePlaceholder')}/></div>
-          <details className="extra-fields"><summary>{t('email')}</summary>
+          <details className="extra-fields"><summary><ChevronDown size={17} aria-hidden="true"/>{t('email')}</summary>
             <div className="field"><label htmlFor="student-email">Email</label>
               <input className="field-input" id="student-email" type="email" autoComplete="email" maxLength={180}
                 value={form.email} onChange={(event) => update('email', event.target.value)} disabled={busy}/></div></details>

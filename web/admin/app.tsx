@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { X } from 'lucide-react';
 import { labelDate, osloDate } from '../src/dates';
 import { APIError, json, message } from '../src/http';
 import { Feedback, Brand, LanguagePicker, LanguageProvider, Modal } from '../src/ui';
@@ -105,7 +106,6 @@ function Admin() {
   const today = session ? osloDate(new Date(session.now)) : osloDate(new Date());
   return <>
     <header className="top console-header"><div className="wrap top-inner"><Brand/>
-      <nav className="tabs" aria-label={t('nav')}><a href="/" className="tab">{t('book')}</a><span className="tab active" aria-current="page">{a('room')}</span></nav>
       <div className="top-tools"><LanguagePicker/>{session && <button type="button" className="btn" disabled={busy}
         onClick={() => void act({ method: 'POST', path: '/logout' })}>{a('logout')}</button>}</div>
     </div></header>
@@ -146,7 +146,7 @@ function Admin() {
     <footer className="wrap footer"><b>kuruma.</b><span>Europe/Oslo · UTC+1 / UTC+2</span></footer>
     {ask && <Modal busy={busy} onClose={() => setAsk(undefined)} restoreId="console-title">
       <div className="dlg-head"><div><h2 id="dlg-title">{a(ask.title)}</h2><p>{ask.detail}</p></div>
-        <button type="button" className="xbtn" aria-label={t('close')} disabled={busy} onClick={() => setAsk(undefined)}>×</button></div>
+        <button type="button" className="xbtn" aria-label={t('close')} disabled={busy} onClick={() => setAsk(undefined)}><X size={18} aria-hidden="true"/></button></div>
       <div className="dlg-body">
         {problem !== undefined && <Feedback error>{message(problem, lang)}</Feedback>}
         <div className="confirm-controls">

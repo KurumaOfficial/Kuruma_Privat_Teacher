@@ -12,10 +12,12 @@ export function useLocale() {
   return { lang, change, t: (key: TextKey) => langText(lang, key) };
 }
 
-export function Brand({ href = '/' }: { href?: string }) {
+export function Brand() {
   const { t } = useLocale();
-  return <a href={href} className="brand" aria-label="KURUMA Tutor"><span className="mark" aria-hidden="true"/>
-    <span className="brand-name">kuruma<i>.</i><span className="brand-sub">{t('brand')}</span></span></a>;
+  return <a href="/" className="brand" aria-label="KURUMA Tutor">
+    <img className="brand-logo" src="/brand/kuruma-logo.svg" width="435" height="112" alt=""/>
+    <span className="brand-sub">{t('brand')}</span>
+  </a>;
 }
 export function LanguagePicker() {
   const { lang, change, t } = useLocale();

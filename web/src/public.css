@@ -27,7 +27,7 @@
 .calendar-footline { display:flex;align-items:center;gap:9px;margin-top:23px;font-size:13px;color:var(--body); }
 .calendar-footline strong { color:var(--ink); }
 .banner-note { display:flex;align-items:flex-start;gap:11px;background:var(--surface-2);border:1px solid var(--line);padding:14px 15px;margin-top:18px;color:var(--body);font-size:12px;line-height:1.65; }
-.banner-note strong { font:700 15px var(--mono);color:var(--ink);flex:none; }
+.banner-note svg { flex:none;margin-top:1px;color:#6875a4; }
 .selected-date { display:flex;align-items:flex-start;justify-content:space-between;gap:9px; }
 .big-date { font-size:25px;letter-spacing:-.9px;font-weight:710;line-height:1.25;margin-top:11px; }
 .selected-date .p-sub { margin-top:7px; }
@@ -46,7 +46,7 @@
 .section-caption:after { content:"";display:block;margin-top:14px;height:1px;background:var(--line); }
 .steps { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px; }
 .step { display:grid;grid-template-columns:42px minmax(0,1fr);column-gap:14px;align-items:start;padding:8px 2px; }
-.step small { grid-row:span 2;width:36px;height:36px;display:grid;place-items:center;background:#eeecea;color:var(--ink);font:650 11px var(--mono); }
+.step-icon { width:33px;height:33px;display:grid;place-items:center;border-radius:10px;background:#def3e7;color:#427a62; }
 .step strong { display:block;font-size:14px;font-weight:650;line-height:1.4; }
 .step p { color:var(--body);font-size:12px;margin:5px 0 0;line-height:1.65; }
 @media(max-width:1050px) {
@@ -100,7 +100,6 @@
 .range { font:600 10px var(--font);color:#8591a0; }
 .calendar-footline { font-size:12px;color:#607081;margin-top:20px; }
 .banner-note { background:#eff4fe;border-color:#e1e9fa;color:#51617b;border-radius:12px;padding:13px 15px;font-size:12px; }
-.banner-note strong { font-family:var(--font);color:#6875a4; }
 .big-date { font-size:27px;font-weight:760;letter-spacing:-1px;margin-top:10px; }
 .slots-top { border-color:#edf0f5;margin-top:22px;padding-top:21px; }
 .slots { gap:9px; }
@@ -115,9 +114,8 @@
 .section-caption:after { display:none; }
 .steps { gap:12px; }
 .step { background:white;border:1px solid #e6eaf1;border-radius:15px;padding:17px 17px 16px;column-gap:12px;grid-template-columns:39px minmax(0,1fr);box-shadow:0 2px 12px rgba(38,48,76,.02); }
-.step small { width:33px;height:33px;border-radius:10px;background:#def3e7;font:760 11px var(--font);color:#427a62; }
-.step:nth-child(2) small { background:#e8e6ff;color:#6258ae; }
-.step:nth-child(3) small { background:#f6e5f3;color:#965884; }
+.step:nth-child(2) .step-icon { background:#e8e6ff;color:#6258ae; }
+.step:nth-child(3) .step-icon { background:#f6e5f3;color:#965884; }
 .step strong { font-size:13px;font-weight:730; }
 .step p { color:#798394;font-size:11px;line-height:1.55;margin-top:5px; }
 @media(max-width:1050px) {
@@ -163,7 +161,7 @@
 #time-panel .p-body { scrollbar-width:none;-ms-overflow-style:none; }
 .hero-price { display:inline-flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:20px;background:rgba(255,255,255,.68);border:1px solid rgba(255,255,255,.84);padding:11px 15px;border-radius:14px;color:#47556a;font-size:12px;font-weight:600; }
 .hero-price strong { font-weight:800;color:#20212a;font-size:18px;letter-spacing:-.5px; }
-.price-mark { color:#43ad86;font-size:12px; }
+.price-mark { flex:none;color:#328768; }
 .price-divider { width:1px;height:19px;background:#becbd2;margin-inline:4px; }
 .price-summary { display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-8px 0 19px;font-size:13px;color:#6b7285; }
 .price-summary strong { font-size:19px;color:#252631;letter-spacing:-.4px; }
@@ -173,7 +171,7 @@
 .mode-option { display:block;min-width:0;position:relative;cursor:pointer; }
 .mode-option input { position:absolute;opacity:0;width:1px;height:1px;top:12px;left:12px; }
 .mode-content { border:1.5px solid #e1e6ef;border-radius:13px;padding:13px 14px;display:grid;grid-template-columns:25px 1fr;grid-template-rows:auto auto;gap:0 7px;min-height:79px;background:#fafbfd;transition:background .12s,border-color .12s,box-shadow .12s; }
-.mode-symbol { grid-row:span 2;color:#7789a5;font-size:19px;line-height:25px;align-self:center; }
+.mode-symbol { grid-row:span 2;color:#677c9d;align-self:center;display:grid;place-items:center; }
 .mode-content strong { font-size:13px;font-weight:730;color:#272b38; }
 .mode-content small { color:#778196;font-size:11px;line-height:1.4; }
 .mode-option input:checked + .mode-content { border-color:#7983d1;background:#f0f2ff;box-shadow:0 0 0 2px #9fa9ef24; }
@@ -196,7 +194,6 @@
   .location-details { flex-wrap:wrap; }
   .location-preview iframe { height:160px; }
   .mode-content { padding:12px 9px;grid-template-columns:21px 1fr; }
-  .mode-symbol { font-size:17px; }
 }
 .summary-mini { align-self:center;display:flex;align-items:center;gap:13px;flex:none;padding:17px 20px;background:rgba(255,255,255,.60);border:1px solid rgba(255,255,255,.7);border-radius:18px;box-shadow:0 9px 23px rgba(65,73,125,.04);backdrop-filter:blur(6px); }
 .metric { min-width:0;white-space:nowrap; }
@@ -235,12 +232,13 @@
 .time-sheet .p-body { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
 .location-preview iframe { min-height: 155px; }
 .extra-fields { margin: 8px 0 16px; }
-.extra-fields summary { color: #4f5777; font-weight: 650; cursor: pointer; font-size: .875rem; margin-bottom: 12px; }
+.extra-fields summary { display:flex;align-items:center;gap:7px;list-style:none;color:#4f5777;font-weight:650;cursor:pointer;font-size:.875rem;margin-bottom:12px; }
+.extra-fields summary::-webkit-details-marker { display:none; }
+.extra-fields summary svg { flex:none; }
+.extra-fields[open] summary svg { transform:rotate(180deg); }
 @media (max-width: 1050px) { .summary-mini { margin-left: 0; } }
 @media (max-width: 800px) {
  .main-grid { grid-template-columns: minmax(0, 1fr); }
  .mobile-hint { display: block; background: #f0f5ff; color: #4e5d83; border: 1px solid #e1e9fa; border-radius: 10px; padding: 10px 12px; font-size: .8125rem; margin: 10px 0; }
- .public-tab { margin-right: 3px; }
 }
 @media (max-width: 620px) { .summary-mini { margin-left: 0; } }
-@media (max-width: 360px) { .public-tab .tab { padding-inline: 7px; } }

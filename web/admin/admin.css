@@ -133,7 +133,6 @@
 .week-row .field-input { min-width: 0; }
 .console-search-empty .btn { margin-top: 6px; }
 @media (max-width: 500px) {
- .console-header .tabs { display: none; }
  .console-header .top-tools { gap: 5px; }
  .console-header .top-tools > button { min-height: 37px; padding-inline: 8px; }
  .admin-actions { flex-wrap: wrap; }

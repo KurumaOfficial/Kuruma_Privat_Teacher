@@ -14,7 +14,6 @@ async function openBooking(page: Page, time = '17:30') {
 async function enterBooking(page: Page, name: string) {
   await page.getByLabel('Ваше имя *').fill(name);
   await page.getByLabel('Номер телефона *').fill('+47 400 12 345');
-  await page.getByLabel('Тема занятия (необязательно)').fill('Математика');
 }
 async function login(page: Page) {
   await page.goto('/admin');
@@ -34,6 +33,12 @@ for (const [width, height] of [[1440, 900], [768, 1024], [390, 844], [320, 740]]
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Знайдіть зручний час для заняття' })).toBeVisible();
+    const header = page.getByRole('banner');
+    const logo = header.locator('.brand-logo');
+    await expect(logo).toHaveAttribute('src', '/brand/kuruma-logo.svg');
+    await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(header.getByText('Персональні заняття')).toBeVisible();
+    await expect(header.getByRole('link', { name: 'Записатися' })).toHaveCount(0);
     await expect(page.locator('button[data-date="2027-03-26"]')).toBeEnabled();
     await expect(page.locator('.cell')).toHaveCount(182);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -72,6 +77,7 @@ test('live booking, focus, calendar export, protected admin, weekly, blocking, C
   await expect(page.getByRole('button', { name: 'Записаться · 17:30' })).toBeFocused();
   await page.getByRole('button', { name: 'Записаться · 17:30' }).click();
   await expect(page.getByLabel('Ваше имя *')).toBeFocused();
+  await expect(page.getByLabel('Тема занятия (необязательно)')).toHaveCount(0);
   await enterBooking(page, 'Ученик QA');
   await page.getByRole('button', { name: 'Подтвердить запись' }).click();
   await expect(page.getByRole('heading', { name: 'Запись создана' })).toBeFocused();
@@ -91,7 +97,7 @@ test('live booking, focus, calendar export, protected admin, weekly, blocking, C
   expect((await anon.request.get('/api/v1/admin/bookings')).status()).toBe(401);
   await anon.close();
 
-  await page.getByRole('searchbox').fill('Математика');
+  await page.getByRole('searchbox').fill('40012345');
   await expect(page.getByText('Ученик QA')).toBeVisible();
   await expect(page.getByText('+4740012345')).toBeVisible();
   await expect(page.getByText('Онлайн', { exact: true })).toBeVisible();

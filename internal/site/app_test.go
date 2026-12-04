@@ -74,6 +74,27 @@ func readResponse[T any](t *testing.T, r result) T {
 
 const validBooking = `{"date":"2027-03-26","time":"17:30","name":"Student Alpha","email":"alpha@example.com","topic":"=1+1","note":"Заметка, с запятой"}`
 
+func TestBookingClosesAtLessonStart(t *testing.T) {
+	now := time.Date(2027, 3, 26, 16, 30, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		label string
+		when  time.Time
+		want  int
+	}{
+		{"one second before", now.Add(-time.Second), http.StatusCreated},
+		{"at start", now, http.StatusConflict},
+		{"after start", now.Add(time.Second), http.StatusConflict},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			cfg := testConfig()
+			cfg.Now = func() time.Time { return tc.when }
+			app, _ := testApp(t, cfg)
+			got := request(t, app, "POST", "/api/v1/bookings", validBooking, map[string]string{"Idempotency-Key": "start-boundary"})
+			requireCode(t, got, tc.want)
+		})
+	}
+}
+
 func TestBookingConcurrentIdempotencyAndExports(t *testing.T) {
 	app, repo := testApp(t, testConfig())
 	var group sync.WaitGroup
