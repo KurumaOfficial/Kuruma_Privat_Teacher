@@ -1,0 +1,82 @@
+.overview.has-winter-decor {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.winter-decor {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.winter-garland {
+  position: absolute;
+  right: 12px;
+  top: 0;
+  width: min(38%, 320px);
+  display: grid;
+  grid-template-columns: repeat(9,minmax(0,1fr));
+  justify-items: center;
+  opacity: .8;
+}
+.winter-garland::before {
+  content: "";
+  position: absolute;
+  inset: -23px 0 auto;
+  height: 52px;
+  border-bottom: 1px solid #53726487;
+  border-radius: 0 0 50% 50%;
+}
+.winter-light {
+  --bulb: #eac878;
+  position: relative;
+  margin-top: 29px;
+  width: 6px;
+  height: 9px;
+  border-radius: 40% 40% 52% 52%;
+  background: var(--bulb);
+  box-shadow: 0 1px 8px 1px var(--bulb);
+}
+.winter-light::before {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 2px;
+  inset: -2px 1px auto;
+  border-radius: 1px 1px 0 0;
+  background: #6d847a;
+}
+.winter-light:first-child, .winter-light:last-child { margin-top: 13px; }
+.winter-light:nth-child(2), .winter-light:nth-last-child(2) { margin-top: 21px; }
+.winter-light:nth-child(3), .winter-light:nth-last-child(3) { margin-top: 26px; }
+.winter-light:nth-child(3n + 2) { --bulb: #9acdc0; }
+.winter-light:nth-child(3n + 3) { --bulb: #d5b6e4; }
+.winter-flake, .winter-flake-small { position: absolute; color: #5b7c9d; opacity: .42; transform: rotate(-12deg); }
+.winter-flake { right: 25px; bottom: 15px; }
+.winter-flake-small { right: 61px; bottom: 39px; }
+.season-preview {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 0 0 10px;
+  color: var(--body);
+  font-size: .8125rem;
+}
+.season-preview select {
+  font: 600 .875rem var(--font);
+  min-height: 38px;
+  min-width: 138px;
+  padding: 5px 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+}
+@media (max-width: 620px) {
+  .winter-garland { right: 6px; width: min(56%, 198px); opacity: .65; }
+  .winter-light { width: 5px; height: 7px; }
+  .winter-light::before { width: 3px; }
+  .winter-flake { right: 13px; bottom: 10px; width: 15px; height: 15px; }
+  .winter-flake-small { display: none; }
+}

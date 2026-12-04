@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { CalendarPlus, Check, ChevronDown, MapPin, Video, X } from 'lucide-react';
+import { CalendarPlus, Check, ChevronDown, Copy, MapPin, MessageCircle, Send, Video, X } from 'lucide-react';
 import { labelDate } from './dates';
 import { APIError, json, message } from './http';
 import { lessonPrice } from './i18n';
@@ -16,6 +16,45 @@ type Draft = DayTime & { name: string; phone: string; mode: Mode; email: string;
 export type Attempt = { key: string; data: Draft };
 const mapURL = 'https://maps.app.goo.gl/Uo837bdpJbj539wZ8';
 const mapEmbed = 'https://www.google.com/maps?q=59.981369%2C12.120114&z=15&output=embed';
+const telegramHandle = '@Kuruma31';
+const discordName = 'Kuruma_official';
+const modeArt = {
+  online: new URL('./media/tutoring-online.webp', import.meta.url).href,
+  inperson: new URL('./media/tutoring-in-person.webp', import.meta.url).href,
+};
+
+function OnlineContacts() {
+  const { t } = useLocale();
+  const [clipboard, setClipboard] = useState<'discordCopied' | 'discordCopyFailed'>();
+
+  async function copyDiscord() {
+    try {
+      await navigator.clipboard.writeText(discordName);
+      setClipboard('discordCopied');
+    } catch {
+      setClipboard('discordCopyFailed');
+    }
+  }
+
+  return <section className="online-contacts" aria-labelledby="online-contacts-title">
+    <h3 id="online-contacts-title">{t('onlineContacts')}</h3>
+    <div className="online-contact-list">
+      <a className="online-contact contact-telegram" href="https://t.me/Kuruma31" target="_blank" rel="noopener noreferrer">
+        <span className="contact-icon"><Send size={17} aria-hidden="true"/></span>
+        <span className="contact-text"><strong>Telegram</strong><span>{telegramHandle}</span></span>
+      </a>
+      <div className="online-contact contact-discord">
+        <span className="contact-icon"><MessageCircle size={17} aria-hidden="true"/></span>
+        <span className="contact-text"><strong>Discord</strong><span>{discordName}</span></span>
+        <button type="button" className="contact-copy" onClick={() => void copyDiscord()}
+          aria-label={t('copyDiscord')} title={t('copyDiscord')}>
+          {clipboard === 'discordCopied' ? <Check size={17} aria-hidden="true"/> : <Copy size={16} aria-hidden="true"/>}
+        </button>
+      </div>
+    </div>
+    {clipboard && <p className="contact-feedback" role="status">{t(clipboard)}</p>}
+  </section>;
+}
 
 function normalizePhone(value: string) {
   const compact = value.trim().replace(/[\s().-]/gu, '');
@@ -42,7 +81,7 @@ export function BookingDialog({ slot, onClose, onRefresh, attempt, restoreId }: 
   const displayDate = labelDate(slot.date, 'long', lang) + ' · ' + slot.time + ' · Europe/Oslo';
   const update = (key: keyof typeof form, value: string) => setForm((input) => ({ ...input, [key]: value }));
 
-  useEffect(() => { if (result) title.current?.focus(); else name.current?.focus(); }, [result]);
+  useEffect(() => { if (result) title.current?.focus(); else name.current?.focus({ preventScroll: true }); }, [result]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -83,6 +122,7 @@ export function BookingDialog({ slot, onClose, onRefresh, attempt, restoreId }: 
           <span>{t('cost') + ' · ' + lessonPrice + ' / ' + t('durationValue')}</span>
           {form.mode === 'inperson' && <a className="success-location" href={mapURL} target="_blank" rel="noreferrer">{t('openMap')}</a>}
         </div>
+        {form.mode === 'online' && <OnlineContacts/>}
         <div className="success-buttons">
           <a href={result.calendarUrl} className="btn accent full" download><CalendarPlus size={17} aria-hidden="true"/>{t('calendar')}</a>
           <button type="button" className="btn full" onClick={onClose}>{t('back')}</button>
@@ -98,12 +138,17 @@ export function BookingDialog({ slot, onClose, onRefresh, attempt, restoreId }: 
             <div className="mode-grid">
               {(['online', 'inperson'] as const).map((mode) => <label key={mode} className="mode-option">
                 <input type="radio" name="lesson-mode" value={mode} checked={form.mode === mode} onChange={() => setForm((state) => ({ ...state, mode }))}/>
-                <span className="mode-content"><span className="mode-symbol" aria-hidden="true">{mode === 'online' ? <Video size={19}/> : <MapPin size={19}/>}</span>
-                  <strong>{t(mode)}</strong><small>{t(mode === 'online' ? 'onlineHelp' : 'inpersonHelp')}</small></span>
+                <span className="mode-content">
+                  <img className="mode-art" src={modeArt[mode]} alt="" decoding="async" width={480} height={252}/>
+                  <span className="mode-description">
+                    <span className="mode-symbol">{mode === 'online' ? <Video size={17} aria-hidden="true"/> : <MapPin size={17} aria-hidden="true"/>}</span>
+                    <strong>{t(mode)}</strong><small>{t(mode === 'online' ? 'onlineHelp' : 'inpersonHelp')}</small>
+                  </span>
+                </span>
               </label>)}
             </div>
           </fieldset>
-          {form.mode === 'inperson' && <div className="location-preview">
+          {form.mode === 'online' ? <OnlineContacts/> : <div className="location-preview">
             <div className="location-details"><div><strong>{t('meeting')}</strong><span>59.981369, 12.120114 · Norway</span></div>
               <a href={mapURL} target="_blank" rel="noreferrer">{t('openMap')}</a></div>
             <iframe title={t('mapTitle')} src={mapEmbed} loading="lazy" referrerPolicy="no-referrer"/>

@@ -1,36 +1,64 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { type Attempt, BookingDialog, type DayTime } from './booking-dialog';
-import { type Day, Heatmap, Slots } from './calendar';
+import { calendarPageDays, lastCalendarOffset, type Day, Heatmap, QuickDays, Slots } from './calendar';
 import { monday, osloDate, shift } from './dates';
 import { json, message } from './http';
 import { langText } from './i18n';
 import { Footer, Header, Overview, Steps } from './landing';
+import { isWinter, WinterPreview, type WinterPreviewMode } from './season';
 import { LanguageProvider, Modal, useLocale } from './ui';
 import './common.css';
 import './public.css';
+import './seasons.css';
 
 const compactQuery = '(max-width: 800px)';
 type Clock = { now: string; environment: string };
+function useAvailability(start: string, revision: number, enabled: boolean) {
+  const [data, setData] = useState<{ start: string; days: Day[] }>();
+  const [problem, setProblem] = useState<unknown>();
+  const [busy, setBusy] = useState(true);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    setBusy(true);
+    setProblem(undefined);
+    void json<{ days: Day[] }>('/api/v1/availability?' + new URLSearchParams({ from: start, to: shift(start, calendarPageDays - 1) }), { signal: controller.signal })
+      .then((result) => { if (!controller.signal.aborted) setData({ start, days: result.days }); })
+      .catch((error) => { if (!controller.signal.aborted) setProblem(error); })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
+    return () => controller.abort();
+  }, [start, revision, enabled]);
+
+  return { days: data?.start === start ? data.days : [], problem, busy };
+}
+
 function App() {
   const { lang } = useLocale();
   const [today, setToday] = useState(() => osloDate(new Date()));
   const [clockReady, setClockReady] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [winterOverride, setWinterOverride] = useState<WinterPreviewMode>('auto');
   const [compact, setCompact] = useState(() => matchMedia(compactQuery).matches);
   const [sheet, setSheet] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [offset, setOffset] = useState(0);
-  const [selected, setSelected] = useState('');
+  const [selection, setSelection] = useState<{ date: string; focusId: string }>();
   const [time, setTime] = useState('');
   const [booking, setBooking] = useState<DayTime>();
-  const [data, setData] = useState<{ start: string; days: Day[] }>();
-  const [problem, setProblem] = useState<unknown>();
-  const [busy, setBusy] = useState(true);
   const [revision, setRevision] = useState(0);
   const attempt = useRef<Attempt | null>(null);
-  const start = shift(monday(today), offset * 7);
-  const days = data?.start === start ? data.days : [];
+  const base = monday(today);
+  const last = shift(today, 364);
+  const start = shift(base, offset * 7);
+  const nearest = useAvailability(base, revision, clockReady);
+  const other = useAvailability(start, revision, clockReady && offset !== 0);
+  const { days, problem, busy } = offset === 0 ? nearest : other;
   const defaultDay = compact ? undefined : days.find(({ status }) => status === 'free' || status === 'partial');
-  const day = days.find(({ date }) => date === selected) ?? defaultDay;
+  const selectedDate = selection?.date ?? defaultDay?.date;
+  const day = days.find(({ date }) => date === selectedDate);
+  const winter = preview && winterOverride !== 'auto' ? winterOverride === 'winter' : isWinter(today);
   const refresh = useCallback(() => setRevision((r) => r + 1), []);
 
   useEffect(() => { document.title = 'KURUMA Tutor — ' + langText(lang, 'hero'); }, [lang]);
@@ -48,6 +76,7 @@ function App() {
       const serverTime = new Date(now);
       setToday(osloDate(serverTime));
       fixed = environment === 'benchmark';
+      setPreview(fixed);
       difference = serverTime.getTime() - Date.now();
     }).catch(() => undefined).finally(() => { if (!controller.signal.aborted) setClockReady(true); });
     function update() {
@@ -58,43 +87,58 @@ function App() {
     window.addEventListener('focus', update);
     return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', update); };
   }, [refresh]);
-  useEffect(() => {
-    if (!clockReady) return;
-    const controller = new AbortController();
-    setBusy(true);
-    setProblem(undefined);
-    void json<{ days: Day[] }>('/api/v1/availability?' + new URLSearchParams({ from: start, to: shift(start, 181) }), { signal: controller.signal })
-      .then((result) => setData({ start, days: result.days }))
-      .catch((error) => { if (!controller.signal.aborted) setProblem(error); })
-      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
-    return () => controller.abort();
-  }, [start, revision, clockReady]);
   function move(delta: number) {
-    setOffset((value) => Math.max(0, Math.min(26, value + delta)));
-    setSelected(''); setTime(''); setProblem(undefined); setBusy(true);
+    setOffset((value) => Math.max(0, Math.min(lastCalendarOffset, value + delta)));
+    setSelection(undefined);
+    setTime('');
+  }
+  function selectDay(date: string, focusId: string, preferredTime = '') {
+    setSelection({ date, focusId });
+    setTime(preferredTime);
+    if (compact) setSheet(true);
+  }
+  function shiftDate(delta: -1 | 1) {
+    if (!selectedDate) return;
+    const date = shift(selectedDate, delta);
+    if (date < today || date > last) return;
+    if (date < start || date > shift(start, calendarPageDays - 1)) {
+      setOffset(date <= shift(base, calendarPageDays - 1) ? 0 : offset + delta);
+    }
+    setSelection({ date, focusId: selection?.focusId ?? 'chosen-date' });
+    setTime('');
   }
   function openBooking() {
     if (day && time) { setSheet(false); setBooking({ date: day.date, time }); }
   }
-  const slots = { day, selectedTime: time, onSelect: setTime, onBook: openBooking };
+  const slots = { day, date: selectedDate, today, last, busy, selectedTime: time, onShiftDate: shiftDate, onSelect: setTime, onBook: openBooking };
   return <>
     <Header/>
     <main className="wrap page">
-      <Overview count={days.length ? days.filter(({ status }) => status === 'free' || status === 'partial').length : undefined}/>
-      <div className="main-grid" id="book">
-        <Heatmap start={start} today={today} days={days} offset={offset} selected={day?.date ?? ''} busy={busy}
-          error={problem === undefined ? '' : message(problem, lang)} onOffset={move}
-          onSelect={(date) => { setSelected(date); setTime(''); if (compact) setSheet(true); }} onRetry={refresh}/>
+      {preview && <WinterPreview current={winterOverride} onChange={setWinterOverride}/>}
+      <Overview winter={winter}
+        count={nearest.days.length ? nearest.days.filter(({ status }) => status === 'free' || status === 'partial').length : undefined}/>
+      <div className="main-grid">
+        <div className="calendar-stack">
+          <QuickDays today={today} days={nearest.days} selected={selectedDate ?? ''} busy={nearest.busy}
+            error={nearest.problem === undefined ? '' : message(nearest.problem, lang)} expanded={expanded}
+            onSelect={(date, first) => { setOffset(0); selectDay(date, 'quick-date-' + date, first); }}
+            onToggle={() => setExpanded((open) => !open)} onRetry={refresh}/>
+          <div id="full-calendar" hidden={!expanded}>
+            {expanded && <Heatmap start={start} today={today} days={days} offset={offset} selected={selectedDate ?? ''} busy={busy}
+              error={problem === undefined ? '' : message(problem, lang)} onOffset={move}
+              onSelect={(date) => selectDay(date, 'date-' + date)} onRetry={refresh}/>}
+          </div>
+        </div>
         {!compact && <aside className="panel" aria-labelledby="time-title"><Slots {...slots}/></aside>}
       </div>
       <Steps/>
     </main>
     <Footer today={today}/>
-    {compact && sheet && <Modal sheet labelledBy="time-title" restoreId={'date-' + selected} onClose={() => setSheet(false)}>
+    {compact && sheet && <Modal sheet labelledBy="time-title" restoreId={selection?.focusId} onClose={() => setSheet(false)}>
       <Slots {...slots} onClose={() => setSheet(false)}/>
     </Modal>}
     {booking && <BookingDialog slot={booking} attempt={attempt} onClose={() => setBooking(undefined)} onRefresh={refresh}
-      restoreId={compact ? 'date-' + booking.date : 'chosen-date'}/>}
+      restoreId={compact ? selection?.focusId ?? 'quick-date-' + booking.date : 'chosen-date'}/>}
   </>;
 }
 

@@ -1,6 +1,7 @@
 import { CalendarDays, ClipboardCheck, Clock, Tag } from 'lucide-react';
 import { Brand, LanguagePicker, useLocale } from './ui';
 import { lessonPrice } from './i18n';
+import { WinterDecor } from './season';
 
 export function Header() {
   return <header className="top"><div className="wrap top-inner">
@@ -9,9 +10,10 @@ export function Header() {
   </div></header>;
 }
 
-export function Overview({ count }: { count?: number }) {
+export function Overview({ count, winter }: { count?: number; winter: boolean }) {
   const { t } = useLocale();
-  return <section className="overview">
+  return <section className={winter ? 'overview has-winter-decor' : 'overview'}>
+    {winter && <WinterDecor/>}
     <div><div className="eyebrow">{t('hero')}</div><h1>{t('title')}</h1><p>{t('description')}</p>
       <div className="hero-price"><Tag className="price-mark" size={16} aria-hidden="true"/><strong>{lessonPrice}</strong>
         <span>{t('perHour')}</span><span className="price-divider" aria-hidden="true"/><span>{t('bothModes')}</span></div>

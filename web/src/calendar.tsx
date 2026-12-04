@@ -1,5 +1,5 @@
 import { useMemo, useRef, type KeyboardEvent } from 'react';
-import { ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
 import { asDate, dayNames, labelDate, shift, weekday } from './dates';
 import { lessonPrice, type TextKey } from './i18n';
 import { Feedback, useLocale } from './ui';
@@ -8,6 +8,42 @@ export type Status = 'free' | 'partial' | 'busy' | 'closed' | 'past';
 export type Slot = { time: string; available: boolean; startAt: string; endAt: string };
 export type Day = { date: string; status: Status; slots: Slot[] };
 const legend: Status[] = ['free', 'partial', 'busy', 'closed'];
+const calendarWeeks = 26;
+export const calendarPageDays = calendarWeeks * 7;
+export const lastCalendarOffset = calendarWeeks + 1;
+
+export function QuickDays({ today, days, selected, busy, error, expanded, onSelect, onToggle, onRetry }: {
+  today: string; days: Day[]; selected: string; busy: boolean; error: string; expanded: boolean;
+  onSelect: (date: string, time: string) => void; onToggle: () => void; onRetry: () => void;
+}) {
+  const { lang, t } = useLocale();
+  const end = shift(today, 44);
+  const upcoming = days.filter(({ date }) => date >= today && date <= end)
+    .map(({ date, slots }) => ({ date, times: slots.filter(({ available }) => available).map(({ time }) => time) }))
+    .filter(({ times }) => times.length).slice(0, 6);
+
+  return <section className="panel quick-panel" aria-labelledby="quick-title" id="book">
+    <div className="quick-head">
+      <span className="quick-symbol"><CalendarDays size={22} aria-hidden="true"/></span>
+      <div><h2 id="quick-title">{t('nearestDays')}</h2><p>{t('nearestHint')}</p></div>
+    </div>
+    <div className="quick-body">
+      {error && <div className="cal-error"><Feedback error>{error}</Feedback><button className="btn" type="button" onClick={onRetry}>{t('retry')}</button></div>}
+      {upcoming.length ? <div className="quick-grid" aria-busy={busy}>
+        {upcoming.map(({ date, times }) => <button type="button" key={date} id={'quick-date-' + date}
+          className="quick-day" aria-pressed={selected === date} onClick={() => onSelect(date, times[0]!)}>
+          <strong>{labelDate(date, 'short', lang)}</strong>
+          <span className="quick-weekday">{dayNames[lang][weekday(date)]}</span>
+          <span className="quick-times">{times.map((time) => <span className="quick-time" key={time}>{time}</span>)}</span>
+        </button>)}
+      </div> : !error && <p className="quick-empty" role="status">{t(busy ? 'loading' : 'nearestEmpty')}</p>}
+      <button type="button" className="btn calendar-toggle" aria-expanded={expanded} aria-controls="full-calendar" onClick={onToggle}>
+        <CalendarDays size={17} aria-hidden="true"/>{t(expanded ? 'hideCalendar' : 'showCalendar')}
+        <ChevronDown className="calendar-toggle-chevron" size={17} aria-hidden="true"/>
+      </button>
+    </div>
+  </section>;
+}
 
 type HeatmapProps = {
   start: string; today: string; days: Day[]; offset: number; selected: string; busy: boolean; error: string;
@@ -18,10 +54,10 @@ export function Heatmap({ start, today, days, offset, selected, busy, error, onO
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const firstAllowed = start > today ? start : today;
   const lastAllowed = shift(today, 364);
-  const numbers = useMemo(() => Array.from({ length: 182 }, (_, i) => shift(start, i)), [start]);
+  const numbers = useMemo(() => Array.from({ length: calendarPageDays }, (_, i) => shift(start, i)), [start]);
   const dates = useMemo(() => new Map(days.map((day) => [day.date, day])), [days]);
   const months = useMemo(() =>
-    Array.from({ length: 26 }, (_, i) => shift(start, i * 7)).flatMap((date, i, all) =>
+    Array.from({ length: calendarWeeks }, (_, i) => shift(start, i * 7)).flatMap((date, i, all) =>
       i === 0 || asDate(date).getUTCMonth() !== asDate(all[i - 1]!).getUTCMonth() ? [{ date, column: i + 1 }] : []),
   [start]);
 
@@ -31,7 +67,7 @@ export function Heatmap({ start, today, days, offset, selected, busy, error, onO
     if (amount === undefined && event.key !== 'Home' && event.key !== 'End') return;
     event.preventDefault();
     const target = event.key === 'Home' ? firstAllowed
-      : event.key === 'End' ? (numbers[181]! < lastAllowed ? numbers[181]! : lastAllowed) : shift(date, amount!);
+      : event.key === 'End' ? (numbers.at(-1)! < lastAllowed ? numbers.at(-1)! : lastAllowed) : shift(date, amount!);
     buttons.current.get(target)?.focus();
   }
 
@@ -40,7 +76,7 @@ export function Heatmap({ start, today, days, offset, selected, busy, error, onO
       <div><h2 className="p-title" id="availability-title">{t('availability')}</h2><p className="p-sub">{t('availabilitySub')}</p></div>
       <div className="panel-action">
         <button type="button" className="iconbtn" aria-label={t('previous')} title={t('previous')} onClick={() => onOffset(-4)} disabled={offset === 0}><ChevronLeft size={19} aria-hidden="true"/></button>
-        <button type="button" className="iconbtn" aria-label={t('next')} title={t('next')} onClick={() => onOffset(4)} disabled={offset === 26}><ChevronRight size={19} aria-hidden="true"/></button>
+        <button type="button" className="iconbtn" aria-label={t('next')} title={t('next')} onClick={() => onOffset(4)} disabled={offset === lastCalendarOffset}><ChevronRight size={19} aria-hidden="true"/></button>
       </div>
     </div>
     <div className="p-body">
@@ -69,15 +105,16 @@ export function Heatmap({ start, today, days, offset, selected, busy, error, onO
       <span className="mobile-hint">{t('swipe')}</span>
       <div className="cal-foot">
         <div className="legend">{legend.map((status) => <span key={status} className="legend-item"><i className={'sq ' + status} aria-hidden="true"/>{t(status)}</span>)}</div>
-        <span className="range">{labelDate(start, 'period', lang)} — {labelDate(shift(start, 181), 'period', lang)}</span>
+        <span className="range">{labelDate(start, 'period', lang)} — {labelDate(shift(start, calendarPageDays - 1), 'period', lang)}</span>
       </div>
       <div className="banner-note"><Info size={17} aria-hidden="true"/><span>{t('timeZone')}</span></div>
     </div>
   </section>;
 }
 
-export function Slots({ day, selectedTime, onSelect, onBook, onClose }: {
-  day?: Day; selectedTime: string; onSelect: (value: string) => void; onBook: () => void; onClose?: () => void;
+export function Slots({ day, date, today, last, busy, selectedTime, onShiftDate, onSelect, onBook, onClose }: {
+  day?: Day; date?: string; today: string; last: string; busy: boolean; selectedTime: string;
+  onShiftDate: (delta: -1 | 1) => void; onSelect: (value: string) => void; onBook: () => void; onClose?: () => void;
 }) {
   const { lang, t } = useLocale();
   const free = day?.slots.filter((slot) => slot.available).length ?? 0;
@@ -90,16 +127,22 @@ export function Slots({ day, selectedTime, onSelect, onBook, onClose }: {
       </div>
     </div>
     <div className="p-body">
-      <div className="selected-date"><div><span className="label">{t('selectedDate')}</span>
-        <div className="big-date" tabIndex={-1} id="chosen-date">{day ? labelDate(day.date, 'short', lang) : t('chooseDate')}</div>
-        <div className="p-sub">{day ? dayNames[lang][weekday(day.date)] : t('dateHint')}</div>
-      </div></div>
+      <div className="selected-date">
+        <button type="button" className="iconbtn date-shift" aria-label={t('previousDay')} disabled={!date || date <= today}
+          onClick={() => onShiftDate(-1)}><ChevronLeft size={19} aria-hidden="true"/></button>
+        <div className="selected-date-copy" aria-live="polite"><span className="label">{t('selectedDate')}</span>
+          <div className="big-date" tabIndex={-1} id="chosen-date">{date ? labelDate(date, 'short', lang) : t('chooseDate')}</div>
+          <div className="p-sub">{date ? dayNames[lang][weekday(date)] : t('dateHint')}</div>
+        </div>
+        <button type="button" className="iconbtn date-shift" aria-label={t('nextDay')} disabled={!date || date >= last}
+          onClick={() => onShiftDate(1)}><ChevronRight size={19} aria-hidden="true"/></button>
+      </div>
       <div className="slots-top"><span className="label">{t('startsAt')}</span><span className="tiny">{day ? free + ' / ' + day.slots.length + ' ' + t('slotCount') : '—'}</span></div>
       <div className="slots">{day?.slots.length ? day.slots.map((slot) =>
         <button key={slot.time} type="button" className={'slot' + (slot.available ? (slot.time === selectedTime ? ' active' : '') : ' disabled')}
           aria-label={slot.time + (slot.available ? '' : ' · ' + t('unavailable'))} aria-pressed={slot.available && slot.time === selectedTime}
           disabled={!slot.available} onClick={() => onSelect(slot.time)}>{slot.time}</button>)
-        : <div className="slots-empty">{t(day ? 'noSlots' : 'dateHint')}</div>}
+        : <div className="slots-empty">{t(day ? 'noSlots' : date && busy ? 'loading' : 'dateHint')}</div>}
       </div>
       <div className="slots-bottom">
         <div className="kv"><span>{t('duration')}</span><strong>{t('durationValue')}</strong></div>

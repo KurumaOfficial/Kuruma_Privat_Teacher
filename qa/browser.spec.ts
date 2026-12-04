@@ -6,7 +6,8 @@ const screenshotDir = process.env.KT_SCREENSHOTS_DIR;
 async function openBooking(page: Page, time = '17:30') {
   await page.goto('/');
   await page.getByRole('button', { name: 'РУС' }).click();
-  if ((page.viewportSize()?.width ?? 1280) <= 800) await page.locator('button[data-date="2027-03-26"]').click();
+  await page.locator('#quick-date-2027-03-26').click();
+  await expect(page.getByRole('button', { name: 'Записаться · 16:00' })).toBeEnabled();
   await page.locator('button.slot', { hasText: new RegExp('^' + time + '$') }).click();
   await page.getByRole('button', { name: 'Записаться · ' + time }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -39,6 +40,10 @@ for (const [width, height] of [[1440, 900], [768, 1024], [390, 844], [320, 740]]
     await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await expect(header.getByText('Персональні заняття')).toBeVisible();
     await expect(header.getByRole('link', { name: 'Записатися' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Найближчі вільні дні' })).toBeVisible();
+    await expect(page.locator('.quick-day')).toHaveCount(6);
+    await expect(page.locator('#full-calendar')).toBeHidden();
+    await page.getByRole('button', { name: 'Показати календар на 6 місяців' }).click();
     await expect(page.locator('button[data-date="2027-03-26"]')).toBeEnabled();
     await expect(page.locator('.cell')).toHaveCount(182);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -65,6 +70,7 @@ for (const [width, height] of [[1440, 900], [768, 1024], [390, 844], [320, 740]]
     }
     for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'Следующие 4 недели' }).click();
     await expect(page.getByRole('button', { name: 'Следующие 4 недели' })).toBeDisabled();
+    await expect(page.locator('.quick-day').first()).toHaveAttribute('id', 'quick-date-2027-03-26');
     await page.getByRole('button', { name: 'Предыдущие 4 недели' }).click();
     await expect(page.getByRole('button', { name: 'Следующие 4 недели' })).toBeEnabled();
   });
@@ -89,6 +95,7 @@ test('live booking, focus, calendar export, protected admin, weekly, blocking, C
   expect(await exportResponse.text()).toContain('DTSTART:20270326T163000Z');
   await page.getByRole('button', { name: 'Вернуться к расписанию' }).click();
   await expect(page.locator('button.slot', { hasText: '17:30' })).toBeDisabled();
+  await expect(page.locator('#quick-date-2027-03-26')).not.toContainText('17:30');
   await login(page);
   const privateSource = await page.locator('script[type=module]').getAttribute('src');
   expect(privateSource).toMatch(/^\/admin\/assets\/files\//);
@@ -160,15 +167,92 @@ test('booking network retry reuses the request key and handles a stale slot', as
   expect(keys[0]).toBe(keys[1]);
 });
 
-test('hybrid lesson shows the map only after selecting in person', async ({ page }) => {
+test('lesson cards load artwork and show the matching contact or map panel', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.route('https://www.google.com/maps?**', (route) => route.fulfill({ body: 'Local map placeholder' }));
   await openBooking(page, '17:30');
+  const art = page.locator('.mode-art');
+  await expect(art).toHaveCount(2);
+  await expect.poll(() => art.evaluateAll((images) => images.every((img) => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  const contacts = page.getByRole('region', { name: 'Связь для онлайн-занятия' });
+  await expect(contacts.getByRole('link', { name: /Telegram.*@Kuruma31/ })).toHaveAttribute('href', 'https://t.me/Kuruma31');
+  await expect(contacts.getByText('Kuruma_official')).toBeVisible();
+  await contacts.getByRole('button', { name: 'Скопировать имя Discord' }).click();
+  await expect(contacts.getByRole('status')).toHaveText('Имя Discord скопировано.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Kuruma_official');
   await expect(page.locator('iframe')).toHaveCount(0);
   await page.getByText('Встреча на месте').click();
+  await expect(contacts).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Открыть в Google Maps' })).toHaveAttribute('href', 'https://maps.app.goo.gl/Uo837bdpJbj539wZ8');
   await expect(page.locator('iframe')).toHaveAttribute('src', /59\.981369%2C12\.120114/);
   await page.getByText('Видеосвязь').click();
   await expect(page.locator('iframe')).toHaveCount(0);
+  await expect(contacts).toBeVisible();
   await expect(page.getByText('250 kr')).toHaveCount(2);
 });
+
+test('winter preview adds decoration without recoloring cards', async ({ page }) => {
+  await page.goto('/');
+  const picker = page.getByLabel('Тест оформлення');
+  const decoration = page.locator('.winter-decor');
+  const card = page.locator('.quick-day').first();
+  const color = () => card.evaluate((element) => getComputedStyle(element).backgroundColor);
+  await expect(picker).toBeVisible();
+  await expect(decoration).toHaveCount(0);
+  const original = await color();
+  await picker.selectOption('winter');
+  await expect(decoration).toHaveCount(1);
+  await expect(decoration.locator('.winter-light')).toHaveCount(9);
+  expect(await color()).toBe(original);
+  await picker.selectOption('off');
+  await expect(decoration).toHaveCount(0);
+  await picker.selectOption('auto');
+  await expect(decoration).toHaveCount(0);
+});
+
+test('winter decoration follows December through February in Oslo', async ({ page }) => {
+  let clock = '';
+  await page.route('**/api/v1/health', (route) => route.fulfill({ json: { now: clock, environment: 'production' } }));
+  await page.route('**/api/v1/availability?*', (route) => route.fulfill({ json: { days: [] } }));
+  for (const [day, visible] of [
+    ['2026-10-31T12:00:00Z', false],
+    ['2026-11-30T22:30:00Z', false],
+    ['2026-11-30T23:30:00Z', true],
+    ['2027-01-01T12:00:00Z', true],
+    ['2027-02-28T22:30:00Z', true],
+    ['2027-02-28T23:30:00Z', false],
+  ] as const) {
+    clock = day;
+    const availability = page.waitForResponse((response) => response.url().includes('/api/v1/availability'));
+    await page.goto('/');
+    await availability;
+    await expect(page.locator('.winter-decor')).toHaveCount(visible ? 1 : 0);
+    await expect(page.getByLabel('Тест оформлення')).toHaveCount(0);
+  }
+});
+
+for (const width of [1440, 390]) {
+  test('selected date is centered and steps one day at a time at ' + width + ' px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.locator('#quick-date-2027-03-26').click();
+    const row = page.locator('.selected-date');
+    await expect(row).toBeVisible();
+    const frame = (await row.boundingBox())!;
+    const copy = (await row.locator('.selected-date-copy').boundingBox())!;
+    expect(Math.abs(frame.x + frame.width / 2 - copy.x - copy.width / 2)).toBeLessThan(1);
+    const previous = page.getByRole('button', { name: 'Попередній день' });
+    const next = page.getByRole('button', { name: 'Наступний день' });
+    await expect(previous).toBeDisabled();
+    await next.click();
+    await expect(page.locator('#chosen-date')).toHaveText('27 березня');
+    await expect(page.getByRole('button', { name: '11:00', exact: true })).toBeEnabled();
+    await next.click();
+    await expect(page.locator('#chosen-date')).toHaveText('28 березня');
+    await expect(page.getByText('На цю дату немає занять.')).toBeVisible();
+    await previous.click();
+    await expect(page.locator('#chosen-date')).toHaveText('27 березня');
+    await expect(page.getByRole('button', { name: 'Оберіть час' })).toBeDisabled();
+  });
+}
