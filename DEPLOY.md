@@ -5,15 +5,16 @@
 ## 1. Приватный Google Sheets
 
 1. В Google Cloud откройте выделенный проект и включите [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com).
-2. Создайте service account для KURUMA Tutor. Для доступа к одному файлу ему не нужны роли проекта или domain-wide delegation. На внешнем сервере используйте доступный вам способ ADC. Если используете JSON-ключ, сохраните его в защищённом месте как `google-sheets.json`. [Создание service account](https://docs.cloud.google.com/iam/docs/service-accounts-create) · [Управление ключами](https://docs.cloud.google.com/iam/docs/keys-create-delete).
+2. Для проекта KURUMA Tutor уже настроена федерация X.509 с отдельным центром сертификации. В Google Cloud сопоставляется `CN=kuruma-sheets`, а условие требует URI SAN `spiffe://ivankhm.com/kuruma/sheets`. Сервисный аккаунт получает краткоживущие токены через Workload Identity Federation. Для другой таблицы или проекта можно настроить собственный ADC. [Документация Google Cloud по X.509](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-x509-certificates).
 3. В [таблице Ivankhm](https://docs.google.com/spreadsheets/d/1Gf7CA-UKz7vD5GX1VLsglGjJeZj2xpSuPSgnvoIgv7w/edit) добавьте email service account как редактора именно этого файла. Доступ по ссылке оставьте ограниченным.
-4. Положите ключ в `/etc/kuruma/google-sheets.json` с владельцем root и правами 0600. systemd передаст его процессу через `LoadCredential`.
+4. Для Debian сгенерируйте отдельный клиентский ключ на сервере, выпустите сертификат с указанными CN и URI SAN через настроенный CA и проверьте срок его действия. Установите файлы по инструкции ниже. Для стандартного ADC в другом окружении положите свою конфигурацию в `/etc/kuruma/google-sheets.json` с владельцем root и правами 0600.
 
 В тесте с реальным API укажите **другую, отдельную приватную таблицу**. Тест создаёт схему и сохраняет одну тестовую блокировку для проверки восстановления после перезапуска.
 
 ```sh
 KT_LIVE_SMOKE=1 KT_TEST_SPREADSHEET_ID='идентификатор_тестовой_таблицы' \
   GOOGLE_APPLICATION_CREDENTIALS='/полный/путь/google-sheets.json' \
+  GOOGLE_API_CERTIFICATE_CONFIG='/полный/путь/certificate_config.json' \
   go test -count=1 ./internal/store -run '^TestLiveSheets$' -v
 ```
 
@@ -27,8 +28,18 @@ sudo install -d -m 0755 /opt/kuruma
 sudo install -d -m 0700 /etc/kuruma
 sudo install -m 0755 bin/amd64/kuruma /opt/kuruma/kuruma
 sudo install -m 0600 .env.example /etc/kuruma/kuruma.env
-sudo install -m 0600 /путь/к/google-sheets.json /etc/kuruma/google-sheets.json
 sudo install -m 0644 deploy/kuruma.service /etc/systemd/system/kuruma.service
+```
+
+Для федерации KURUMA установите конфигурацию и drop-in. Пути `/путь/к/…` обозначают клиентский сертификат и его ключ, подготовленные для Debian. Приватный ключ CA используется на машине выпуска сертификатов. При ротации замените оба клиентских файла и перезапустите `kuruma`, чтобы обновить `LoadCredential`.
+
+```sh
+sudo install -m 0600 deploy/google-sheets-x509.example.json /etc/kuruma/google-sheets.json
+sudo install -m 0600 deploy/certificate-config.example.json /etc/kuruma/certificate_config.json
+sudo install -m 0600 /путь/к/gsheets-client.pem /etc/kuruma/gsheets-client.pem
+sudo install -m 0600 /путь/к/gsheets-client.key /etc/kuruma/gsheets-client.key
+sudo install -d -m 0755 /etc/systemd/system/kuruma.service.d
+sudo install -m 0644 deploy/kuruma-sheets-x509.conf /etc/systemd/system/kuruma.service.d/sheets-x509.conf
 ```
 
 Сгенерируйте парольный хэш и два независимых секрета. Вставьте значения в `/etc/kuruma/kuruma.env` под соответствующими именами. Значения хранятся на сервере. `BOOKING_SECRET` используется для идентификаторов повторных запросов, поэтому сохраняйте его при обновлении и откате.
@@ -64,11 +75,9 @@ unset TELEGRAM_BOT_TOKEN TELEGRAM_PAIR_CODE
 
 ## 4. Миграция и старт
 
-Остановите старый экземпляр приложения перед запуском миграции, если он уже работает. Команда добавляет служебные листы в таблицу Ivankhm и проверяет схему v2. Если вы выбрали другой файл, укажите его идентификатор здесь и в `/etc/kuruma/kuruma.env`.
+Схема v2 в Ivankhm уже проверена через Google Sheets API. Для другого файла остановите старый процесс-писатель, укажите ID новой таблицы в `/etc/kuruma/kuruma.env` и выполните `bootstrap` с рабочими ADC. При запуске команды вне systemd укажите абсолютные пути к конфигурациям в `GOOGLE_APPLICATION_CREDENTIALS` и `GOOGLE_API_CERTIFICATE_CONFIG`. В конфигурации сертификата укажите доступные этому процессу пути к клиентскому сертификату и ключу.
 
 ```sh
-sudo env GOOGLE_SPREADSHEET_ID=1Gf7CA-UKz7vD5GX1VLsglGjJeZj2xpSuPSgnvoIgv7w \
-  GOOGLE_APPLICATION_CREDENTIALS=/etc/kuruma/google-sheets.json /opt/kuruma/kuruma bootstrap
 sudo systemctl daemon-reload
 sudo systemctl enable --now kuruma
 curl -fsS http://127.0.0.1:8080/api/v1/health
@@ -90,4 +99,4 @@ curl -fsS https://ivankhm.com/api/v1/ready
 - Перед изменением схемы остановите писателя и сделайте приватную копию всей таблицы через **Файл → Создать копию**, включая скрытый лист ревизии. Проверьте содержимое копии и сохраните идентификатор отдельно от ключей.
 - Перед обновлением сохраните предыдущий бинарник. Для отката на версию с той же схемой остановите service unit, замените бинарник, запустите его и проверьте readiness. Используйте тот же `BOOKING_SECRET`.
 - Для отката на бинарник со старой схемой используйте отдельную копию таблицы соответствующей версии. Проверьте расхождения с текущими данными, особенно бронирования и уведомления после даты резервной копии. Назначьте приложению ID проверенного файла и убедитесь, что прежний процесс полностью остановлен.
-- Для Docker на Debian сборка выполняется через `docker build -t kuruma-tutor .`. Запускайте один контейнер с `--network host` для loopback Caddy и передавайте окружение и доступный пользователю контейнера JSON-ключ как read-only mount. Используйте либо контейнер, либо systemd unit для бинарника.
+- Для Docker на Debian сборка выполняется через `docker build -t kuruma-tutor .`. Запускайте один контейнер с `--network host` для loopback Caddy. Подключите файлы ADC и, для X.509, конфигурацию сертификата, сертификат и клиентский ключ как read-only mounts. Укажите пути внутри контейнера. Используйте либо контейнер, либо systemd unit для бинарника.

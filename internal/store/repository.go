@@ -91,14 +91,14 @@ func OpenSheets(ctx context.Context, client *sheetsAPI) (*Sheets, error) {
 	return nil, errFenced
 }
 func NewSheets(ctx context.Context, spreadsheetID string) (*Sheets, error) {
-	api, err := googleClient(ctx, spreadsheetID)
+	api, err := googleClient(spreadsheetID)
 	if err != nil {
 		return nil, err
 	}
 	return OpenSheets(ctx, api)
 }
 func Bootstrap(ctx context.Context, spreadsheetID string) error {
-	api, err := googleClient(ctx, spreadsheetID)
+	api, err := googleClient(spreadsheetID)
 	if err != nil {
 		return err
 	}

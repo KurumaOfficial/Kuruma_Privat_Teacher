@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/oauth2"
-	"golang.org/x/oauth2/google"
+	"cloud.google.com/go/auth/credentials"
+	"cloud.google.com/go/auth/httptransport"
 	"ivankhm.com/kuruma-tutor/internal/domain"
 )
 
@@ -57,13 +57,13 @@ type statusError struct{ Code int }
 
 func (e statusError) Error() string { return "Google Sheets HTTP " + strconv.Itoa(e.Code) }
 
-func googleClient(ctx context.Context, id string) (*sheetsAPI, error) {
+func googleClient(id string) (*sheetsAPI, error) {
 	if len(id) < 10 || strings.ContainsAny(id, "/?# %") {
 		return nil, errors.New("GOOGLE_SPREADSHEET_ID is required")
 	}
-	// ADC refreshes credentials throughout the lifetime of the process.
-	ctx = context.WithValue(context.WithoutCancel(ctx), oauth2.HTTPClient, &http.Client{Timeout: 8 * time.Second})
-	client, err := google.DefaultClient(ctx, sheetsScope)
+	client, err := httptransport.NewClient(&httptransport.Options{
+		DetectOpts: &credentials.DetectOptions{Scopes: []string{sheetsScope}},
+	})
 	if err != nil {
 		return nil, errors.New("Google Sheets ADC unavailable; configure the service account")
 	}

@@ -1,0 +1,8 @@
+{
+  "cert_configs": {
+    "workload": {
+      "cert_path": "/run/credentials/kuruma.service/gsheets-client.pem",
+      "key_path": "/run/credentials/kuruma.service/gsheets-client.key"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "type": "external_account",
+  "universe_domain": "googleapis.com",
+  "audience": "//iam.googleapis.com/projects/676757347281/locations/global/workloadIdentityPools/kuruma-tutor/providers/sheets-certificate",
+  "subject_token_type": "urn:ietf:params:oauth:token-type:mtls",
+  "token_url": "https://sts.mtls.googleapis.com/v1/token",
+  "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/kuruma-tutor-sheets@project-03c04b5d-915c-4c60-808.iam.gserviceaccount.com:generateAccessToken",
+  "credential_source": {"certificate": {"use_default_certificate_config": true}}
+}
