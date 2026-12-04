@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f9fc">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <title>Вхід · KURUMA Tutor</title>
+</head>
+<body>
+  <main class="login-layout">
+    <a href="/" class="brand" aria-label="KURUMA Tutor">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="brand-name">kuruma<i>.</i><span class="brand-sub" data-shared="brand">персональні заняття</span></span>
+    </a>
+    <section class="panel login-panel" aria-labelledby="login-title">
+      <h1 id="login-title" data-text="loginTitle">Вхід власника</h1>
+      <p data-text="loginDescription">Введіть пароль для доступу до розкладу та записів.</p>
+      <form id="login-form" method="post" action="/api/v1/admin/login">
+        <div class="field"><label for="password" data-text="password">Пароль</label>
+          <input id="password" class="field-input" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+        </div>
+        <p id="login-message" class="feedback" role="alert" hidden></p>
+        <button class="btn accent full" type="submit" data-text="login">Увійти</button>
+      </form>
+    </section>
+    <a href="/" class="back-home" data-shared="back">Повернутися до розкладу</a>
+  </main>
+  <script type="module" src="./login.ts"></script>
+</body>
+</html>

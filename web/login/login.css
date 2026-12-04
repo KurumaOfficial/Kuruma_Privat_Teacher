@@ -1,0 +1,11 @@
+.login-layout {
+  width: min(100% - 32px, 460px);
+  margin: clamp(42px, 13vh, 150px) auto 48px;
+}
+.login-panel { margin: 28px 0 22px; padding: clamp(20px, 7vw, 38px); background: linear-gradient(153deg, #edf8f3, #fff 46%); }
+.login-panel h1 { margin: 0; font-size: clamp(28px, 7vw, 38px); letter-spacing: -.05em; }
+.login-panel p { margin: 8px 0 24px; color: var(--muted); }
+.login-panel form { display: grid; gap: 18px; }
+.login-panel .field { margin-bottom: 0; }
+.login-panel .feedback { margin: 0; color: #96374e; }
+.back-home { color: #5c5497; font-size: .9rem; }

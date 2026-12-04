@@ -1,0 +1,153 @@
+package site
+
+import (
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"embed"
+	"fmt"
+	"html"
+	"io/fs"
+	"mime"
+	"path"
+	"strings"
+
+	"github.com/gofiber/fiber/v3"
+)
+
+//go:embed all:bundle
+var bundle embed.FS
+
+type fileAsset struct {
+	raw, zipped          []byte
+	mime, tag, zippedTag string
+}
+type assets struct {
+	home, signIn, console fileAsset
+	public, login, admin  map[string]fileAsset
+}
+
+func digest(p []byte) string {
+	sum := sha256.Sum256(p)
+	return fmt.Sprintf("\"%x\"", sum[:12])
+}
+func newAsset(name string, p []byte) fileAsset {
+	f := fileAsset{raw: p, mime: mime.TypeByExtension(path.Ext(name)), tag: digest(p)}
+	if f.mime == "" {
+		f.mime = "application/octet-stream"
+	}
+	if len(p) >= 256 && (strings.HasSuffix(name, ".js") || strings.HasSuffix(name, ".css") || strings.HasSuffix(name, ".html")) {
+		var b bytes.Buffer
+		writer, _ := gzip.NewWriterLevel(&b, gzip.BestCompression)
+		_, _ = writer.Write(p)
+		_ = writer.Close()
+		f.zipped = b.Bytes()
+		f.zippedTag = digest(f.zipped)
+	}
+	return f
+}
+func CheckBundle() error {
+	for _, dir := range []string{"public", "login", "admin"} {
+		if _, err := fs.Stat(bundle, "bundle/"+dir+"/index.html"); err != nil {
+			return fmt.Errorf("frontend bundle missing; run npm ci and npm run build before go build")
+		}
+	}
+	return nil
+}
+
+func loadAssets(contactEmail string) (*assets, error) {
+	var result assets
+	for _, site := range []struct {
+		dir    string
+		page   *fileAsset
+		assets *map[string]fileAsset
+	}{
+		{"public", &result.home, &result.public}, {"login", &result.signIn, &result.login}, {"admin", &result.console, &result.admin},
+	} {
+		prefix := "bundle/" + site.dir
+		data, err := bundle.ReadFile(prefix + "/index.html")
+		if err != nil {
+			// API-only tests can run without the frontend compilation step.
+			continue
+		}
+		if site.dir == "public" {
+			data = bytes.ReplaceAll(data, []byte("KT_CONTACT_PLACEHOLDER"), []byte(html.EscapeString(contactEmail)))
+		}
+		*site.page = newAsset("index.html", data)
+		*site.assets = make(map[string]fileAsset)
+		files, err := fs.ReadDir(bundle, prefix+"/files")
+		if err != nil {
+			return nil, err
+		}
+		for _, entry := range files {
+			if entry.IsDir() {
+				continue
+			}
+			p, err := bundle.ReadFile(prefix + "/files/" + entry.Name())
+			if err != nil {
+				return nil, err
+			}
+			(*site.assets)[entry.Name()] = newAsset(entry.Name(), p)
+		}
+	}
+	return &result, nil
+}
+func (a fileAsset) send(c fiber.Ctx, cache string) error {
+	if len(a.raw) == 0 {
+		return fail(c, 503, "assets_unavailable", "Файлы сайта недоступны.")
+	}
+	c.Set(fiber.HeaderContentType, a.mime)
+	c.Set(fiber.HeaderCacheControl, cache)
+	contents, tag := a.raw, a.tag
+	if len(a.zipped) > 0 {
+		c.Vary(fiber.HeaderAcceptEncoding)
+		if c.Request().Header.HasAcceptEncoding("gzip") {
+			c.Set(fiber.HeaderContentEncoding, "gzip")
+			contents, tag = a.zipped, a.zippedTag
+		}
+	}
+	if cache != "no-store" {
+		c.Set(fiber.HeaderETag, tag)
+		for match := range strings.SplitSeq(c.Get("If-None-Match"), ",") {
+			weak := strings.TrimPrefix(strings.TrimSpace(match), "W/")
+			if weak == tag || weak == "*" {
+				return c.SendStatus(fiber.StatusNotModified)
+			}
+		}
+	}
+	return c.Send(contents)
+}
+func (s *server) asset(files map[string]fileAsset) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		f, ok := files[c.Params("name")]
+		if !ok {
+			return fiber.ErrNotFound
+		}
+		return f.send(c, "public, max-age=31536000, immutable")
+	}
+}
+func (s *server) privateAsset(c fiber.Ctx) error {
+	if _, ok := s.sessions.find(c); !ok {
+		return fiber.ErrNotFound
+	}
+	f, ok := s.web.admin[c.Params("name")]
+	if !ok {
+		return fiber.ErrNotFound
+	}
+	return f.send(c, "no-store")
+}
+func (s *server) home(c fiber.Ctx) error {
+	return s.web.home.send(c, "public, max-age=60, must-revalidate")
+}
+func (s *server) adminPage(c fiber.Ctx) error {
+	c.Set("X-Robots-Tag", "noindex, nofollow")
+	if _, ok := s.sessions.find(c); ok {
+		return s.web.console.send(c, "no-store")
+	}
+	return s.web.signIn.send(c, "no-store")
+}
+func (s *server) favicon(c fiber.Ctx) error {
+	c.Type("svg")
+	c.Set(fiber.HeaderCacheControl, "public, max-age=86400")
+	return c.SendString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x2="100%" y2="100%"><stop stop-color="#b5f2cb"/><stop offset=".54" stop-color="#addef6"/><stop offset="1" stop-color="#c6b5ff"/></linearGradient></defs><rect width="64" height="64" rx="21" fill="url(#g)"/><rect x="17" y="17" width="14" height="14" rx="3" fill="#242633"/><rect x="34" y="17" width="14" height="14" rx="3" fill="#fff"/></svg>`)
+}

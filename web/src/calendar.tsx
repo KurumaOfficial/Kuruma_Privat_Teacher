@@ -1,0 +1,113 @@
+import { useMemo, useRef, type KeyboardEvent } from 'react';
+import { asDate, dayNames, labelDate, shift, weekday } from './dates';
+import { lessonPrice, type TextKey } from './i18n';
+import { Feedback, useLocale } from './ui';
+
+export type Status = 'free' | 'partial' | 'busy' | 'closed' | 'past';
+export type Slot = { time: string; available: boolean; startAt: string; endAt: string };
+export type Day = { date: string; status: Status; slots: Slot[] };
+const legend: Status[] = ['free', 'partial', 'busy', 'closed'];
+
+type HeatmapProps = {
+  start: string; today: string; days: Day[]; offset: number; selected: string; busy: boolean; error: string;
+  onOffset: (delta: number) => void; onSelect: (date: string) => void; onRetry: () => void;
+};
+export function Heatmap({ start, today, days, offset, selected, busy, error, onOffset, onSelect, onRetry }: HeatmapProps) {
+  const { lang, t } = useLocale();
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const firstAllowed = start > today ? start : today;
+  const lastAllowed = shift(today, 364);
+  const numbers = useMemo(() => Array.from({ length: 182 }, (_, i) => shift(start, i)), [start]);
+  const dates = useMemo(() => new Map(days.map((day) => [day.date, day])), [days]);
+  const months = useMemo(() =>
+    Array.from({ length: 26 }, (_, i) => shift(start, i * 7)).flatMap((date, i, all) =>
+      i === 0 || asDate(date).getUTCMonth() !== asDate(all[i - 1]!).getUTCMonth() ? [{ date, column: i + 1 }] : []),
+  [start]);
+
+  function navigate(event: KeyboardEvent<HTMLButtonElement>, date: string) {
+    const offsets: Record<string, number> = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 };
+    const amount = offsets[event.key];
+    if (amount === undefined && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    const target = event.key === 'Home' ? firstAllowed
+      : event.key === 'End' ? (numbers[181]! < lastAllowed ? numbers[181]! : lastAllowed) : shift(date, amount!);
+    buttons.current.get(target)?.focus();
+  }
+
+  return <section className="panel" aria-labelledby="availability-title">
+    <div className="p-head">
+      <div><h2 className="p-title" id="availability-title">{t('availability')}</h2><p className="p-sub">{t('availabilitySub')}</p></div>
+      <div className="panel-action">
+        <button type="button" className="iconbtn" aria-label={t('previous')} title={t('previous')} onClick={() => onOffset(-4)} disabled={offset === 0}>←</button>
+        <button type="button" className="iconbtn" aria-label={t('next')} title={t('next')} onClick={() => onOffset(4)} disabled={offset === 26}>→</button>
+      </div>
+    </div>
+    <div className="p-body">
+      {error && <div className="cal-error"><Feedback error>{error}</Feedback><button type="button" className="btn" onClick={onRetry}>{t('retry')}</button></div>}
+      <div className="calendar-wrap">
+        <div className="heatmap-layout">
+          <div className="days-axis" aria-hidden="true"><span/><span>Пн</span><span/><span>Ср</span><span/><span>Пт</span><span/><span>{lang === 'uk' ? 'Нд' : 'Вс'}</span></div>
+          <div><div className="month-row" aria-hidden="true">
+            {months.map(({ date, column }) => <span key={date} style={{ gridColumn: column }}>{labelDate(date, 'month', lang).replace('.', '')}</span>)}
+          </div>
+          <div className="heatmap" role="group" aria-label={t('days')} aria-busy={busy}>
+            {numbers.map((date) => {
+              const day = dates.get(date);
+              const status = day?.status ?? (date < today ? 'past' : date > lastAllowed ? 'closed' : 'loading');
+              const active = selected === date;
+              const key: TextKey = status;
+              const label = labelDate(date, 'long', lang) + ' · ' + t(key);
+              return <button key={date} id={'date-' + date} data-date={date} type="button" className={'cell ' + status + (active ? ' active' : '')}
+                ref={(button) => { if (button) buttons.current.set(date, button); else buttons.current.delete(date); }}
+                aria-label={label} title={label} aria-pressed={active} tabIndex={date === (selected || firstAllowed) ? 0 : -1}
+                disabled={!day || date < today || date > lastAllowed} onKeyDown={(event) => navigate(event, date)} onClick={() => onSelect(date)}/>;
+            })}
+          </div></div>
+        </div>
+      </div>
+      <span className="mobile-hint">{t('swipe')}</span>
+      <div className="cal-foot">
+        <div className="legend">{legend.map((status) => <span key={status} className="legend-item"><i className={'sq ' + status} aria-hidden="true"/>{t(status)}</span>)}</div>
+        <span className="range">{labelDate(start, 'period', lang)} — {labelDate(shift(start, 181), 'period', lang)}</span>
+      </div>
+      <div className="banner-note"><strong aria-hidden="true">ⓘ</strong><span>{t('timeZone')}</span></div>
+    </div>
+  </section>;
+}
+
+export function Slots({ day, selectedTime, onSelect, onBook, onClose }: {
+  day?: Day; selectedTime: string; onSelect: (value: string) => void; onBook: () => void; onClose?: () => void;
+}) {
+  const { lang, t } = useLocale();
+  const free = day?.slots.filter((slot) => slot.available).length ?? 0;
+  const selected = day?.slots.some((slot) => slot.time === selectedTime && slot.available) ?? false;
+  return <>
+    <div className="p-head"><h2 className="p-title" id="time-title">{t('selectTime')}</h2>
+      <div className="panel-action">
+        {day && <span className={'tag ' + day.status}>{t(day.status)}</span>}
+        {onClose && <button type="button" className="xbtn" aria-label={t('close')} onClick={onClose}>×</button>}
+      </div>
+    </div>
+    <div className="p-body">
+      <div className="selected-date"><div><span className="label">{t('selectedDate')}</span>
+        <div className="big-date" tabIndex={-1} id="chosen-date">{day ? labelDate(day.date, 'short', lang) : t('chooseDate')}</div>
+        <div className="p-sub">{day ? dayNames[lang][weekday(day.date)] : t('dateHint')}</div>
+      </div></div>
+      <div className="slots-top"><span className="label">{t('startsAt')}</span><span className="tiny">{day ? free + ' / ' + day.slots.length + ' ' + t('slotCount') : '—'}</span></div>
+      <div className="slots">{day?.slots.length ? day.slots.map((slot) =>
+        <button key={slot.time} type="button" className={'slot' + (slot.available ? (slot.time === selectedTime ? ' active' : '') : ' disabled')}
+          aria-label={slot.time + (slot.available ? '' : ' · ' + t('unavailable'))} aria-pressed={slot.available && slot.time === selectedTime}
+          disabled={!slot.available} onClick={() => onSelect(slot.time)}>{slot.time}</button>)
+        : <div className="slots-empty">{t(day ? 'noSlots' : 'dateHint')}</div>}
+      </div>
+      <div className="slots-bottom">
+        <div className="kv"><span>{t('duration')}</span><strong>{t('durationValue')}</strong></div>
+        <div className="kv"><span>{t('cost')}</span><strong>{lessonPrice}</strong></div>
+        <button className="btn accent full" id="open-booking" type="button" disabled={!selected} onClick={onBook}>
+          {selected ? t('book') + ' · ' + selectedTime : t('chooseTime')}
+        </button>
+        <div className="micro">{t('phoneCaption')}</div>
+      </div>
+    </div>
+  </>;
+}

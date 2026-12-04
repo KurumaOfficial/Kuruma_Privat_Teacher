@@ -1,0 +1,33 @@
+[Unit]
+Description=KURUMA Tutor
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=kuruma
+Group=kuruma
+WorkingDirectory=/opt/kuruma
+EnvironmentFile=/etc/kuruma/kuruma.env
+LoadCredential=google-sheets.json:/etc/kuruma/google-sheets.json
+Environment=GOOGLE_APPLICATION_CREDENTIALS=%d/google-sheets.json
+ExecStart=/opt/kuruma/kuruma serve
+Restart=on-failure
+RestartSec=20
+TimeoutStopSec=45
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=true
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+ivankhm.com {
+	header -Server
+
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Real-IP {client_ip}
+		transport http {
+			dial_timeout 3s
+			response_header_timeout 24s
+		}
+	}
+}

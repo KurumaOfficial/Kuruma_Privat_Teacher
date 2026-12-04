@@ -1,0 +1,11 @@
+/internal/site/bundle/*
+!/internal/site/bundle/.keep
+/node_modules/
+/.playwright/
+/test-results/
+/playwright-report/
+.env
+.env.local
+*.exe
+*.log
+google-service-account.json
