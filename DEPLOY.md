@@ -51,7 +51,20 @@ sudo install -m 0644 deploy/kuruma-sheets-x509.conf /etc/systemd/system/kuruma.s
 sudoedit /etc/kuruma/kuruma.env
 ```
 
-Если заполнить `CONTACT_EMAIL`, на публичной странице появится контактная ссылка. Если отправляете почту, задайте `SMTP_ADDR`, `SMTP_FROM`, режим `SMTP_TLS=tls` или `starttls` и данные SMTP, если поставщик требует вход. Уведомления о записи отправляются только ученику, который указал email.
+Если заполнить `CONTACT_EMAIL`, на публичной странице появится контактная ссылка. Подтверждение записи с HTML-разметкой и текстовой версией отправляется ученику, который указал email.
+
+### Подтверждения по почте через Resend
+
+Для отправки реальным получателям подтвердите домен отправителя в Resend. Добавьте в `/etc/kuruma/kuruma.env` настройки серверного ключа и адреса с подтверждённого домена. Для проверки используйте адрес `delivered@resend.dev` и отправителя `onboarding@resend.dev`. [Настройка домена в Resend](https://resend.com/docs/dashboard/domains/introduction) · [Тестовые адреса Resend](https://resend.com/docs/dashboard/emails/send-test-emails).
+
+```dotenv
+RESEND_API_KEY=
+RESEND_FROM='KURUMA Tutor <booking@ivankhm.com>'
+```
+
+Адрес в примере подходит после подтверждения `ivankhm.com`. Если обе переменные Resend пусты, можно использовать существующий SMTP с `SMTP_ADDR`, `SMTP_FROM`, `SMTP_TLS=tls` или `starttls` и данными для входа. Пустые настройки обоих транспортов отключают письма.
+
+Статус `sent` означает, что провайдер принял письмо. Фактический статус доставки виден в Resend. Сайт повторяет запросы Resend с идентификатором события, чтобы повторная попытка в течение окна идемпотентности сервиса использовала ту же отправку.
 
 ## 3. Telegram
 

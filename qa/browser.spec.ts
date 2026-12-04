@@ -79,6 +79,8 @@ test('live booking, focus, calendar export, protected admin, weekly, blocking, C
   await expect(page.getByLabel('Ваше имя *')).toBeFocused();
   await expect(page.getByLabel('Тема занятия (необязательно)')).toHaveCount(0);
   await enterBooking(page, 'Ученик QA');
+  await page.getByText('Электронная почта для подтверждения (необязательно)').click();
+  await page.getByLabel('Email', { exact: true }).fill('student@example.test');
   await page.getByRole('button', { name: 'Подтвердить запись' }).click();
   await expect(page.getByRole('heading', { name: 'Запись создана' })).toBeFocused();
   const calendar = page.getByRole('link', { name: 'Добавить в календарь (.ics)' });

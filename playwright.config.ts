@@ -19,7 +19,7 @@ export default defineConfig({
       APP_ENV: 'benchmark', STORE_DRIVER: 'memory', DEMO_MODE: '1',
       BENCHMARK_NOW: '2027-03-26T12:00:00Z', PORT: '18082', APP_ORIGIN: url,
       ADMIN_PASSWORD: 'isolated-e2e-password', ADMIN_PASSWORD_HASH: '',
-      SESSION_SECRET: 'isolated-e2e-session', TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '', SMTP_ADDR: '',
+      SESSION_SECRET: 'isolated-e2e-session', TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '', SMTP_ADDR: '', RESEND_API_KEY: '', RESEND_FROM: '',
     },
   },
 });

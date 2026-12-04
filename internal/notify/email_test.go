@@ -1,0 +1,121 @@
+package notify
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"net/mail"
+	"strings"
+	"testing"
+	"time"
+
+	"ivankhm.com/kuruma-tutor/internal/domain"
+)
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func emailBooking() domain.Booking {
+	return domain.Booking{
+		ID: "appointment-42", CalendarToken: strings.Repeat("a", 48),
+		BookingInput: domain.BookingInput{
+			Date: "2027-03-26", Time: "17:30", Mode: "inperson",
+			Email: "student@example.test", Name: "<img src=x>", Phone: "+4740012345",
+		},
+	}
+}
+
+func TestResendSendsHTMLAndTextWithStableIdempotencyKey(t *testing.T) {
+	b := emailBooking()
+	event := NewEvent(b.ID, "email_confirmation", true, time.Now())
+	resend := NewResend("test-token", "KURUMA Tutor <sender@example.test>")
+	var first []byte
+	var attempts int
+	resend.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		attempts++
+		if req.Method != "POST" || req.URL.String() != "https://api.resend.com/emails" ||
+			req.Header.Get("Authorization") != "Bearer test-token" || req.Header.Get("Idempotency-Key") != event.ID {
+			t.Fatal("Resend request missing its provider endpoint or required headers")
+		}
+		raw, err := io.ReadAll(req.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = req.Body.Close()
+		if attempts == 1 {
+			first = raw
+			return &http.Response{StatusCode: 429, Body: io.NopCloser(strings.NewReader("provider details"))}, nil
+		}
+		if !bytes.Equal(first, raw) {
+			t.Fatal("retry changed the idempotent payload")
+		}
+		var body struct {
+			From, Subject, Text, HTML string
+			To                        []string
+		}
+		if err = json.Unmarshal(raw, &body); err != nil {
+			t.Fatal(err)
+		}
+		if body.From != resend.from || len(body.To) != 1 || body.To[0] != b.Email || body.Subject != "Запись подтверждена · KURUMA Tutor" {
+			t.Fatal("unexpected Resend envelope")
+		}
+		const origin = "https://ivankhm.com"
+		link := origin + b.CalendarURL()
+		if !strings.Contains(body.Text, link) || !strings.Contains(body.HTML, link) ||
+			!strings.Contains(body.HTML, "&lt;img src=x&gt;") || strings.Contains(body.HTML, b.Name) ||
+			!strings.Contains(body.HTML, "26 марта 2027") || !strings.Contains(body.HTML, "Очно") ||
+			strings.Contains(body.HTML, b.Phone) {
+			t.Fatal("email content, template escaping or booking details are incorrect")
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"id":"provider-42"}`))}, nil
+	})
+	delivery := Delivery{BaseURL: "https://ivankhm.com", Resend: resend}
+	if err := delivery.Send(context.Background(), event, b); err == nil || err.Error() != "resend HTTP 429" {
+		t.Fatalf("expected sanitized 429, got %v", err)
+	}
+	if err := delivery.Send(context.Background(), event, b); err != nil || attempts != 2 {
+		t.Fatalf("retry acceptance failed: %v", err)
+	}
+}
+
+func TestConfirmationUsesMultipartAlternativeForSMTP(t *testing.T) {
+	b := emailBooking()
+	email, err := bookingEmail(b, "https://ivankhm.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := email.mimeMessage("sender@example.test", b.Email, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	message, err := mail.ReadMessage(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kind, params, err := mime.ParseMediaType(message.Header.Get("Content-Type"))
+	if err != nil || kind != "multipart/alternative" {
+		t.Fatalf("bad MIME type: %q, %v", kind, err)
+	}
+	parts := multipart.NewReader(message.Body, params["boundary"])
+	for _, expected := range []struct{ name, keyword string }{
+		{"text/plain", "Продолжительность"},
+		{"text/html", "<!doctype html>"},
+	} {
+		part, err := parts.NextPart()
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(part)
+		if err != nil || !strings.HasPrefix(part.Header.Get("Content-Type"), expected.name+";") || !strings.Contains(string(data), expected.keyword) {
+			t.Fatalf("missing MIME alternative %s", expected.name)
+		}
+	}
+	if _, err := parts.NextPart(); err != io.EOF {
+		t.Fatalf("unexpected third alternative: %v", err)
+	}
+}

@@ -9,8 +9,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"mime"
-	"mime/quotedprintable"
 	"net"
 	"net/http"
 	"net/mail"
@@ -37,6 +35,7 @@ func NewTelegram(token, chat string) Telegram {
 
 type Delivery struct {
 	SMTP     SMTP
+	Resend   Resend
 	Telegram Telegram
 	BaseURL  string
 }
@@ -44,7 +43,7 @@ type Delivery struct {
 func (d Delivery) Enabled(kind string) bool {
 	switch kind {
 	case "email_confirmation":
-		return d.SMTP.Address != ""
+		return d.Resend.enabled() || d.SMTP.Address != ""
 	case "telegram_booking", "telegram_cancellation":
 		return d.Telegram.Token != "" && d.Telegram.ChatID != ""
 	default:
@@ -54,8 +53,14 @@ func (d Delivery) Enabled(kind string) bool {
 func (d Delivery) Send(ctx context.Context, event domain.Event, b domain.Booking) error {
 	switch event.Kind {
 	case "email_confirmation":
-		body := fmt.Sprintf("Здравствуйте! Занятие назначено на %s в %s (Europe/Oslo). Продолжительность — 60 минут.\r\n\r\nКалендарь: %s/api/v1/calendar/%s.ics\r\n", b.Date, b.Time, d.BaseURL, b.CalendarToken)
-		return d.SMTP.send(ctx, b.Email, "Запись на занятие · KURUMA Tutor", body)
+		email, err := bookingEmail(b, d.BaseURL)
+		if err != nil {
+			return errors.New("email rendering")
+		}
+		if d.Resend.enabled() {
+			return d.Resend.send(ctx, b.Email, event.ID, email)
+		}
+		return d.SMTP.send(ctx, b.Email, email)
 	case "telegram_booking", "telegram_cancellation":
 		title := "Новая запись"
 		if event.Kind == "telegram_cancellation" {
@@ -129,7 +134,7 @@ func (t Telegram) Pair(ctx context.Context, code string) (int64, error) {
 	return id, nil
 }
 
-func (s SMTP) send(ctx context.Context, to, subject, body string) error {
+func (s SMTP) send(ctx context.Context, to string, email emailMessage) error {
 	host, _, err := net.SplitHostPort(s.Address)
 	if err != nil {
 		return errors.New("smtp configuration")
@@ -176,17 +181,15 @@ func (s SMTP) send(ctx context.Context, to, subject, body string) error {
 	if err = client.Rcpt(to); err != nil {
 		return errors.New("smtp recipient rejected")
 	}
+	msg, err := email.mimeMessage(sender.String(), to, time.Now())
+	if err != nil {
+		return errors.New("smtp message encoding")
+	}
 	writer, err := client.Data()
 	if err != nil {
 		return errors.New("smtp DATA rejected")
 	}
-	var msg bytes.Buffer
-	fmt.Fprintf(&msg, "From: %s\r\nTo: %s\r\nDate: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n",
-		sender.String(), to, time.Now().UTC().Format(time.RFC1123Z), mime.QEncoding.Encode("UTF-8", subject))
-	qp := quotedprintable.NewWriter(&msg)
-	_, _ = io.WriteString(qp, body)
-	_ = qp.Close()
-	if _, err = writer.Write(msg.Bytes()); err != nil {
+	if _, err = writer.Write(msg); err != nil {
 		return errors.New("smtp delivery")
 	}
 	if err = writer.Close(); err != nil {
@@ -257,7 +260,7 @@ func deliverOne(ctx context.Context, repo store.Repository, sender Sender, logge
 				if result.Attempts < 6 {
 					result.NextAt = now.Add(time.Minute * time.Duration(1<<(result.Attempts-1)))
 				}
-				logger.Warn("notification_delivery_failed", "kind", e.Kind, "attempt", result.Attempts)
+				logger.Warn("notification_delivery_failed", "kind", e.Kind, "attempt", result.Attempts, "reason", err.Error())
 			}
 		}
 		// Record the result even during a graceful shutdown if delivery already ran.

@@ -49,7 +49,7 @@ func (s *server) cancelBooking(c fiber.Ctx) error {
 		now := s.cfg.Now().UTC()
 		b.Status = "cancelled"
 		b.CancelledAt = now
-		state.Events = append(state.Events, notify.NewEvent(id, "telegram_cancellation", s.cfg.Delivery.Enabled("telegram_cancellation"), now))
+		state.Events = append(state.Events, notify.NewEvent(b.ID, "telegram_cancellation", s.cfg.Delivery.Enabled("telegram_cancellation"), now))
 		changed = true
 		return true, nil
 	})
@@ -140,11 +140,11 @@ func (s *server) getBlocks(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"blocks": blocks})
 }
 func (s *server) setBlock(c fiber.Ctx) error {
-	date := c.Params("date")
-	d, err := domain.ParseDate(date)
+	d, err := domain.ParseDate(c.Params("date"))
 	if err != nil {
 		return err
 	}
+	date := d.Format(domain.DateLayout)
 	var input struct {
 		Reason string `json:"reason"`
 	}

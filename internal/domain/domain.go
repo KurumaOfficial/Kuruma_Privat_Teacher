@@ -183,6 +183,9 @@ type Booking struct {
 	CreatedAt, CancelledAt     time.Time `json:"-"`
 	PayloadHash, CalendarToken string    `json:"-"`
 }
+
+func (b Booking) CalendarURL() string { return "/api/v1/calendar/" + b.CalendarToken + ".ics" }
+
 type PublicBooking struct {
 	ID      string    `json:"id"`
 	Date    string    `json:"date"`
@@ -231,7 +234,7 @@ func (s *State) Confirmation(b Booking) Confirmation {
 			break
 		}
 	}
-	return Confirmation{PublicBooking{b.ID, b.Date, b.Time, b.StartAt, b.EndAt, b.Status}, "/api/v1/calendar/" + b.CalendarToken + ".ics", status}
+	return Confirmation{PublicBooking{b.ID, b.Date, b.Time, b.StartAt, b.EndAt, b.Status}, b.CalendarURL(), status}
 }
 func (s *State) ActiveBookings(now time.Time, filter, query string) []Booking {
 	result := make([]Booking, 0)

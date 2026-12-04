@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Запись подтверждена · KURUMA Tutor</title>
+</head>
+<body style="margin:0;padding:0;background:#f3f5fb;color:#222842;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Ваше занятие {{.Date}} в {{.Time}} забронировано.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f3f5fb" style="background:#f3f5fb;">
+    <tr>
+      <td align="center" style="padding:28px 12px;">
+        <!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:560px;background:#ffffff;border:1px solid #e0e5f1;border-radius:22px;">
+          <tr>
+            <td bgcolor="#e1f3ec" style="padding:27px 26px 30px;border-radius:21px 21px 0 0;background-color:#e1f3ec;background-image:linear-gradient(120deg,#daf4e8 0%,#e0ecfc 58%,#eedff9 100%);">
+              <p style="margin:0 0 24px;color:#26334d;font-size:25px;line-height:1;font-weight:800;letter-spacing:-1px;">kuruma<span style="color:#6258b0;">.</span></p>
+              <p style="margin:0 0 9px;color:#43536d;font-size:12px;line-height:1.4;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Индивидуальные занятия</p>
+              <h1 style="margin:0;color:#1e263e;font-size:32px;line-height:1.15;letter-spacing:-.65px;">Запись подтверждена</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:26px 26px 28px;">
+              <p style="margin:0 0 18px;color:#414e68;font-size:16px;line-height:1.55;">Здравствуйте, {{.Name}}! Ваше занятие забронировано.</p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f4f6fd" style="background:#f4f6fd;border:1px solid #e1e6f3;border-radius:15px;">
+                <tr>
+                  <td style="padding:17px 18px 18px;">
+                    <p style="margin:0 0 6px;color:#57637f;font-size:12px;line-height:1.4;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Дата и время</p>
+                    <p style="margin:0;color:#222c49;font-size:21px;line-height:1.35;font-weight:700;">{{.Date}} в {{.Time}}</p>
+                    <p style="margin:7px 0 0;color:#505d78;font-size:14px;line-height:1.5;">Europe/Oslo · 60 минут{{if .Mode}} · {{.Mode}}{{end}}</p>
+                  </td>
+                </tr>
+              </table>
+              <table role="presentation" cellpadding="0" cellspacing="0" style="margin:23px 0 0;">
+                <tr>
+                  <td bgcolor="#292943" style="border-radius:10px;mso-padding-alt:13px 18px;">
+                    <a href="{{.CalendarURL}}" style="display:inline-block;padding:13px 18px;color:#ffffff;background:#292943;border-radius:10px;font-size:15px;line-height:1.4;font-weight:700;text-decoration:none;mso-padding-alt:0;">Добавить в календарь (.ics)</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:19px 0 0;font-size:14px;line-height:1.5;">
+                <a href="{{.HomeURL}}" style="color:#53479b;font-weight:700;text-decoration:underline;">Открыть расписание</a>
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:17px 26px 21px;border-top:1px solid #e8ebf5;color:#5e6982;font-size:13px;line-height:1.5;">KURUMA Tutor · Подтверждение записи</td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

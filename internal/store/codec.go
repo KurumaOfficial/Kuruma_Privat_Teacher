@@ -135,8 +135,17 @@ func parseEvent(row []string) (domain.Event, error) {
 	if len(row) != 7 || !slices.Contains([]string{"email_confirmation", "telegram_booking", "telegram_cancellation"}, row[2]) {
 		return e, errSchema
 	}
-	if row[0] != row[1]+":"+row[2] || !slices.Contains([]string{"pending", "sent", "failed", "disabled"}, row[3]) {
+	if !slices.Contains([]string{"pending", "sent", "failed", "disabled"}, row[3]) {
 		return e, errSchema
+	}
+	bookingID := row[1]
+	if canonical, ok := strings.CutSuffix(row[0], ":"+row[2]); !ok || canonical != bookingID {
+		// Older cancellation events could retain a reused request buffer in booking_id.
+		// event_id owns its copy and still identifies the original booking.
+		if row[2] != "telegram_cancellation" || !ok || !validHex(canonical, 64) {
+			return e, errSchema
+		}
+		bookingID = canonical
 	}
 	attempts, e1 := strconv.Atoi(row[4])
 	next, e2 := readTime(row[5])
@@ -144,5 +153,5 @@ func parseEvent(row []string) (domain.Event, error) {
 	if e1 != nil || e2 != nil || e3 != nil || updated.IsZero() || attempts < 0 || attempts > 100 {
 		return e, errSchema
 	}
-	return domain.Event{ID: row[0], BookingID: row[1], Kind: row[2], Status: row[3], Attempts: attempts, NextAt: next, UpdatedAt: updated}, nil
+	return domain.Event{ID: row[0], BookingID: bookingID, Kind: row[2], Status: row[3], Attempts: attempts, NextAt: next, UpdatedAt: updated}, nil
 }

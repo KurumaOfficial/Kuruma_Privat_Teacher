@@ -218,3 +218,26 @@ func TestProductionRejectsTestStorageAndClock(t *testing.T) {
 		t.Fatal("enabled production test clock")
 	}
 }
+
+func TestResendConfiguration(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("STORE_DRIVER", "memory")
+	t.Setenv("ADMIN_PASSWORD", "isolated-test-password")
+	t.Setenv("ADMIN_PASSWORD_HASH", "")
+	t.Setenv("SESSION_SECRET", "isolated-test-secret")
+	t.Setenv("SMTP_ADDR", "unusable-legacy-smtp")
+	t.Setenv("RESEND_API_KEY", "re_fixture")
+	t.Setenv("RESEND_FROM", "")
+	if _, err := ConfigFromEnv(); err == nil {
+		t.Fatal("Resend was configured with a missing sender address")
+	}
+	t.Setenv("RESEND_FROM", "KURUMA Tutor <sender@example.test>")
+	cfg, err := ConfigFromEnv()
+	if err != nil || !cfg.Delivery.Enabled("email_confirmation") || cfg.Delivery.SMTP.Address != "" {
+		t.Fatalf("valid Resend config should use Resend: %v", err)
+	}
+	t.Setenv("APP_ENV", "benchmark")
+	if _, err = ConfigFromEnv(); err == nil || !strings.Contains(err.Error(), "external delivery disabled") {
+		t.Fatalf("benchmark allowed external email delivery: %v", err)
+	}
+}

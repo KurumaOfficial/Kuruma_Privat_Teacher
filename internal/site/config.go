@@ -122,13 +122,22 @@ func ConfigFromEnv() (Config, error) {
 		return c, errors.New("invalid APP_ORIGIN")
 	}
 	c.Delivery.BaseURL = c.Origin
-	c.Delivery.SMTP = notify.SMTP{Address: os.Getenv("SMTP_ADDR"), Mode: os.Getenv("SMTP_TLS"), Username: os.Getenv("SMTP_USER"), Password: os.Getenv("SMTP_PASSWORD"), From: os.Getenv("SMTP_FROM")}
-	smtp := c.Delivery.SMTP
-	if smtp.Address != "" {
-		_, port, addrErr := net.SplitHostPort(smtp.Address)
-		_, mailErr := mail.ParseAddress(smtp.From)
-		if addrErr != nil || port == "" || mailErr != nil || strings.ContainsAny(smtp.From, "\r\n") || (smtp.Mode != "tls" && smtp.Mode != "starttls") || (smtp.Username == "") != (smtp.Password == "") {
-			return c, errors.New("invalid SMTP settings")
+	resendKey, resendFrom := os.Getenv("RESEND_API_KEY"), os.Getenv("RESEND_FROM")
+	if resendKey != "" || resendFrom != "" {
+		_, mailErr := mail.ParseAddress(resendFrom)
+		if !strings.HasPrefix(resendKey, "re_") || len(resendKey) <= 3 || strings.ContainsAny(resendKey, " \t\r\n") || mailErr != nil || strings.ContainsAny(resendFrom, "\r\n") {
+			return c, errors.New("configure both RESEND_API_KEY and a valid RESEND_FROM")
+		}
+		c.Delivery.Resend = notify.NewResend(resendKey, resendFrom)
+	} else {
+		smtp := notify.SMTP{Address: os.Getenv("SMTP_ADDR"), Mode: os.Getenv("SMTP_TLS"), Username: os.Getenv("SMTP_USER"), Password: os.Getenv("SMTP_PASSWORD"), From: os.Getenv("SMTP_FROM")}
+		if smtp.Address != "" {
+			_, port, addrErr := net.SplitHostPort(smtp.Address)
+			_, mailErr := mail.ParseAddress(smtp.From)
+			if addrErr != nil || port == "" || mailErr != nil || strings.ContainsAny(smtp.From, "\r\n") || (smtp.Mode != "tls" && smtp.Mode != "starttls") || (smtp.Username == "") != (smtp.Password == "") {
+				return c, errors.New("invalid SMTP settings")
+			}
+			c.Delivery.SMTP = smtp
 		}
 	}
 	token, chat := os.Getenv("TELEGRAM_BOT_TOKEN"), os.Getenv("TELEGRAM_CHAT_ID")
@@ -140,7 +149,7 @@ func ConfigFromEnv() (Config, error) {
 			return c, errors.New("invalid TELEGRAM_CHAT_ID")
 		}
 	}
-	if c.Environment == "benchmark" && (smtp.Address != "" || token != "") {
+	if c.Environment == "benchmark" && (c.Delivery.Enabled("email_confirmation") || token != "") {
 		return c, errors.New("external delivery disabled in benchmark")
 	}
 	c.Delivery.Telegram = notify.NewTelegram(token, chat)
