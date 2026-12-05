@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { dayNames, labelDate } from '../src/dates';
+import { languages, type Lang } from '../src/i18n';
 import { Feedback, useLocale } from '../src/ui';
 import { adminText, type AdminKey } from './messages';
 
 export type Summary = { total: number; weekUpcoming: number; openSlots14Days: number; blockedDates: number };
 export type Booking = { id: string; date: string; time: string; startAt: string; endAt: string;
-  name: string; email: string; phone?: string; mode?: 'online' | 'inperson'; topic: string; note: string };
+  name: string; email: string; phone?: string; mode?: 'online' | 'inperson'; lang?: Lang; topic: string; note: string };
 export type Block = { date: string; reason: string };
 export type Weekly = Record<string, string[]>;
 export type Filter = 'all' | 'future';
@@ -43,17 +44,22 @@ export function BookingList({ bookings, query, filter, loading, problem, disable
     {!problem && <div className="record-list" aria-busy={loading}>
       {loading ? <div className="p-body" role="status">{t('loading')}</div>
         : !bookings.length ? <div className="p-body"><strong>{a('noBookings')}</strong><div className="p-sub">{a(query ? 'tryAnother' : 'bookingEmpty')}</div></div>
-        : bookings.map((booking) => <article className="record" key={booking.id}>
-          <time className="record-day" dateTime={booking.date} title={labelDate(booking.date, 'long', lang)}>
-            <b>{booking.date.slice(8)}</b><span>{labelDate(booking.date, 'month', lang)}</span></time>
-          <div className="record-main"><strong>{booking.name}</strong>
-            {booking.phone && <span>{booking.phone}</span>}{booking.email && <span>{booking.email}</span>}
-            {booking.mode && <span>{t(booking.mode)}</span>}{booking.topic && <span>{booking.topic}</span>}
-            {booking.note && <span className="record-note">{booking.note}</span>}</div>
-          <div className="record-actions"><b>{booking.time}</b>
-            <button type="button" className="linkbtn" disabled={disabled} aria-label={a('cancelBooking') + ' ' + booking.name}
-              onClick={() => onCancel(booking)}>{a('cancel')}</button></div>
-        </article>)}
+        : bookings.map((booking) => {
+          const language = languages.find(({ code }) => code === booking.lang);
+          return <article className="record" key={booking.id}>
+            <time className="record-day" dateTime={booking.date} title={labelDate(booking.date, 'long', lang)}>
+              <b>{booking.date.slice(8)}</b><span>{labelDate(booking.date, 'month', lang)}</span></time>
+            <div className="record-main"><strong>{booking.name}</strong>
+              {booking.phone && <span>{booking.phone}</span>}{booking.email && <span>{booking.email}</span>}
+              {booking.mode && <span>{t(booking.mode)}</span>}
+              <p className="record-language">{a('bookingLanguage')} <b lang={language?.code}>{language?.name ?? a('languageUnknown')}</b></p>
+              {booking.topic && <span>{booking.topic}</span>}
+              {booking.note && <span className="record-note">{booking.note}</span>}</div>
+            <div className="record-actions"><b>{booking.time}</b>
+              <button type="button" className="linkbtn" disabled={disabled} aria-label={a('cancelBooking') + ' ' + booking.name}
+                onClick={() => onCancel(booking)}>{a('cancel')}</button></div>
+          </article>;
+        })}
     </div>}
   </section>;
 }

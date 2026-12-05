@@ -115,6 +115,8 @@
 .console-status { margin: 10px 0 16px; }
 .record-main span, .block-row div { overflow-wrap: anywhere; }
 .record-note { white-space: pre-wrap; }
+.record-language { display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;margin:4px 0 0;color:var(--body);font-size:.6875rem; }
+.record-language b { background:var(--surface-2);color:var(--ink);border-radius:5px;padding:1px 6px;font-weight:650; }
 .confirm-controls { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-actions .btn { white-space: normal; }
 .btn.danger { color: #902b4f; background: #fcedf1; border-color: #f0c9d7; }

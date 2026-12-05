@@ -134,6 +134,7 @@ test('live booking, focus, calendar export, protected admin, weekly, blocking, C
   await expect(page.getByText('Ученик QA')).toBeVisible();
   await expect(page.getByText('+4740012345')).toBeVisible();
   await expect(page.getByText('Онлайн', { exact: true })).toBeVisible();
+  await expect(page.locator('.record-language')).toHaveText('Язык заявки Русский');
   for (const width of [390, 320, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -183,6 +184,13 @@ for (const item of [
     calendar: 'Legg til i kalenderen (.ics)', summary: 'Privattime', login: 'Innlogging for lærer', signIn: 'Logg inn',
     dashboard: 'Administrer undervisningen', calendarHeading: 'Kalender med ledige tider',
   },
+  {
+    lang: 'uk', name: 'Українська', date: '2027-03-31', dateLabel: '31 березня',
+    heading: 'Уроки програмування з нуля', book: 'Записатися', modal: 'Новий запис',
+    email: 'Електронна пошта (необов’язково)', confirm: 'Підтвердити запис', created: 'Запис створено',
+    calendar: 'Додати до календаря (.ics)', summary: 'Індивідуальне заняття', login: 'Вхід власника', signIn: 'Увійти',
+    dashboard: 'Керування заняттями', calendarHeading: 'Календар вільного часу',
+  },
 ] as const) {
   test('booking, calendar export and admin in ' + item.name, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 820 });
@@ -215,10 +223,28 @@ for (const item of [
     await page.locator('#password').fill(password);
     await page.getByRole('button', { name: item.signIn }).click();
     await expect(page.getByRole('heading', { name: item.dashboard })).toBeVisible();
-    await expect(page.getByText(item.name + ' Student QA')).toBeVisible();
+    const record = page.getByRole('article').filter({ hasText: item.name + ' Student QA' });
+    const source = record.locator('.record-language b');
+    await expect(source).toHaveText(item.name);
+    await expect(source).toHaveAttribute('lang', item.lang);
+    await chooseLanguage(page, item.lang === 'en' ? 'Українська' : 'English');
+    await expect(source).toHaveText(item.name);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 }
+
+test('admin marks older bookings without a language as unspecified', async ({ page }) => {
+  const created = await page.request.post('/api/v1/bookings', {
+    headers: { 'Idempotency-Key': 'legacy-language-ui-audit' },
+    data: { date: '2027-03-31', time: '17:30', name: 'Legacy booking QA', phone: '+4740012345', mode: 'online' },
+  });
+  expect(created.status()).toBe(201);
+  await page.goto('/?lang=ru');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+  await login(page);
+  const record = page.getByRole('article').filter({ hasText: 'Legacy booking QA' });
+  await expect(record.locator('.record-language')).toHaveText('Язык заявки Не указан');
+});
 
 test('lesson description and theme follow locale, Oslo time and manual preference', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });

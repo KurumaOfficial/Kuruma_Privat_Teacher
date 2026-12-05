@@ -53,11 +53,13 @@ func TestTelegramAlertIncludesBookingDetails(t *testing.T) {
 	b.StartAt = time.Date(2027, 7, 8, 14, 0, 0, 0, time.UTC)
 	b.EndAt = b.StartAt.Add(time.Hour)
 	for _, tc := range []struct{ kind, heading, lang, language string }{
-		{"telegram_booking", "🟢 <b>Новая запись</b>", "en", "Английский"},
-		{"telegram_cancellation", "🟠 <b>Запись отменена</b>", "uk", "Украинский"},
-		{domain.TelegramReminder, "🔔 <b>Скоро занятие</b>", "nb", "Норвежский (букмол)"},
+		{"telegram_booking", "🟢 <b>Новая запись</b>", "en", "Английский (en)"},
+		{"telegram_cancellation", "🟠 <b>Запись отменена</b>", "uk", "Украинский (uk)"},
+		{domain.TelegramReminder, "🔔 <b>Скоро занятие</b>", "nb", "Норвежский, букмол (nb)"},
+		{"telegram_booking", "🟢 <b>Новая запись</b>", "ru", "Русский (ru)"},
+		{"telegram_booking", "🟢 <b>Новая запись</b>", "", "Не указан"},
 	} {
-		t.Run(tc.kind, func(t *testing.T) {
+		t.Run(tc.kind+"/"+tc.lang, func(t *testing.T) {
 			booking := b
 			booking.Lang = tc.lang
 			telegram := NewTelegram("fake-test-token", "1234")
@@ -73,7 +75,7 @@ func TestTelegramAlertIncludesBookingDetails(t *testing.T) {
 				}
 				for _, expected := range []string{
 					tc.heading, "<b>08.07.2027, 16:00–17:00</b>", "Ученица &lt;QA&gt; &amp; семья",
-					"Очно", tc.language, "<code>appointment-</code>", `href="https://ivankhm.com/admin"`,
+					"Очно", "<b>Язык заявки</b>  " + tc.language, "<code>appointment-</code>", `href="https://ivankhm.com/admin"`,
 				} {
 					if !strings.Contains(body.Text, expected) {
 						t.Fatalf("alert missing %q", expected)

@@ -92,13 +92,13 @@ func telegramBookingText(b domain.Booking, baseURL, kind string) string {
 	lang := "Не указан"
 	switch b.Lang {
 	case "uk":
-		lang = "Украинский"
+		lang = "Украинский (uk)"
 	case "ru":
-		lang = "Русский"
+		lang = "Русский (ru)"
 	case "en":
-		lang = "Английский"
+		lang = "Английский (en)"
 	case "nb":
-		lang = "Норвежский (букмол)"
+		lang = "Норвежский, букмол (nb)"
 	}
 	start, end := b.StartAt.In(domain.Oslo), b.EndAt.In(domain.Oslo)
 	return fmt.Sprintf(`%s <b>%s</b>
