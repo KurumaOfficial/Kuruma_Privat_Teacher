@@ -85,7 +85,7 @@ func TestResendSendsHTMLAndTextWithStableIdempotencyKey(t *testing.T) {
 
 func TestConfirmationUsesMultipartAlternativeForSMTP(t *testing.T) {
 	b := emailBooking()
-	email, err := bookingEmail(b, "https://ivankhm.com", false)
+	email, err := bookingEmail(b, "https://ivankhm.com", "email_confirmation")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,18 +122,19 @@ func TestConfirmationUsesMultipartAlternativeForSMTP(t *testing.T) {
 
 func TestLocalizedBookingEmails(t *testing.T) {
 	for _, tc := range []struct {
-		lang, subject, date, action string
-		cancelled                   bool
+		lang, kind, subject, date, action string
 	}{
-		{"ru", "Запись подтверждена", "26 марта 2027 в 17:30", "Добавить в календарь", false},
-		{"uk", "Запис підтверджено", "26 березня 2027 о 17:30", "Додати до календаря", false},
-		{"ru", "Запись отменена", "26 марта 2027 в 17:30", "Выбрать другое время", true},
-		{"uk", "Запис скасовано", "26 березня 2027 о 17:30", "Обрати інший час", true},
+		{"ru", "email_confirmation", "Запись подтверждена", "26 марта 2027 в 17:30", "Добавить в календарь"},
+		{"uk", "email_confirmation", "Запис підтверджено", "26 березня 2027 о 17:30", "Додати до календаря"},
+		{"ru", "email_cancellation", "Запись отменена", "26 марта 2027 в 17:30", "Выбрать другое время"},
+		{"uk", "email_cancellation", "Запис скасовано", "26 березня 2027 о 17:30", "Обрати інший час"},
+		{"ru", domain.EmailReminder, "Напоминание о занятии", "26 марта 2027 в 17:30", "Открыть расписание"},
+		{"uk", domain.EmailReminder, "Нагадування про заняття", "26 березня 2027 о 17:30", "Відкрити розклад"},
 	} {
 		t.Run(tc.subject, func(t *testing.T) {
 			b := emailBooking()
 			b.Lang = tc.lang
-			email, err := bookingEmail(b, "https://ivankhm.com", tc.cancelled)
+			email, err := bookingEmail(b, "https://ivankhm.com", tc.kind)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -141,15 +142,45 @@ func TestLocalizedBookingEmails(t *testing.T) {
 				t.Fatalf("unexpected subject or locale: %s", email.Subject)
 			}
 			if !strings.Contains(email.HTML, "prefers-color-scheme: dark") ||
-				strings.Contains(email.HTML, `class="mail-hero mail-hero--cancelled"`) != tc.cancelled {
+				strings.Contains(email.HTML, `class="mail-hero mail-hero--cancelled"`) != (tc.kind == "email_cancellation") {
 				t.Fatal("unexpected email theme or cancellation style")
 			}
 			for _, body := range []string{email.HTML, email.Text} {
 				if !strings.Contains(body, tc.date) || !strings.Contains(body, tc.action) ||
-					!strings.Contains(body, "/?lang="+tc.lang) || strings.Contains(body, b.CalendarURL()) == tc.cancelled {
+					!strings.Contains(body, "/?lang="+tc.lang) || strings.Contains(body, b.CalendarURL()) != (tc.kind == "email_confirmation") {
 					t.Fatal("localized date, action or calendar link is incorrect")
 				}
 			}
 		})
+	}
+}
+
+func TestResendReminderUsesItsOwnDeliveryKey(t *testing.T) {
+	b := emailBooking()
+	b.Lang = "uk"
+	event := NewEvent(b.ID, domain.EmailReminder, true, time.Now())
+	resend := NewResend("test-token", "KURUMA Tutor <sender@example.test>")
+	resend.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		var body struct {
+			Subject, Text, HTML string
+			To                  []string
+		}
+		if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if req.Header.Get("Idempotency-Key") != b.ID+":email_reminder" ||
+			len(body.To) != 1 || body.To[0] != b.Email || body.Subject != "Нагадування про заняття · KURUMA Tutor" ||
+			!strings.Contains(body.Text, "Ваше заняття незабаром почнеться.") ||
+			!strings.Contains(body.HTML, "26 березня 2027 о 17:30") {
+			t.Fatal("unexpected reminder request")
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"id":"provider-reminder"}`))}, nil
+	})
+	delivery := Delivery{Resend: resend, BaseURL: "https://ivankhm.com"}
+	if !delivery.Enabled(event.Kind) {
+		t.Fatal("configured email transport must enable reminders")
+	}
+	if err := delivery.Send(context.Background(), event, b); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -29,6 +29,7 @@ type emailMessage struct {
 
 type emailCopy struct {
 	confirmed, cancelled, confirmation, cancellation string
+	reminder, upcoming                               string
 	category, hello, reserved, removed, dateTime     string
 	at, duration, online, inPerson, calendar         string
 	schedule, rebook                                 string
@@ -39,6 +40,7 @@ var bookingEmailCopy = map[string]emailCopy{
 	"ru": {
 		confirmed: "Запись подтверждена", cancelled: "Запись отменена",
 		confirmation: "Подтверждение записи", cancellation: "Отмена записи",
+		reminder: "Напоминание о занятии", upcoming: "Ваше занятие скоро начнётся.",
 		category: "Индивидуальные занятия", hello: "Здравствуйте",
 		reserved: "Ваше занятие забронировано.", removed: "Ваше занятие отменено. Вы можете выбрать другое время.",
 		dateTime: "Дата и время", at: "в", duration: "Продолжительность — 60 минут",
@@ -49,6 +51,7 @@ var bookingEmailCopy = map[string]emailCopy{
 	"uk": {
 		confirmed: "Запис підтверджено", cancelled: "Запис скасовано",
 		confirmation: "Підтвердження запису", cancellation: "Скасування запису",
+		reminder: "Нагадування про заняття", upcoming: "Ваше заняття незабаром почнеться.",
 		category: "Індивідуальні заняття", hello: "Вітаємо",
 		reserved: "Ваше заняття заброньовано.", removed: "Ваше заняття скасовано. Ви можете обрати інший час.",
 		dateTime: "Дата й час", at: "о", duration: "Тривалість — 60 хвилин",
@@ -58,7 +61,7 @@ var bookingEmailCopy = map[string]emailCopy{
 	},
 }
 
-func bookingEmail(b domain.Booking, baseURL string, cancelled bool) (emailMessage, error) {
+func bookingEmail(b domain.Booking, baseURL, kind string) (emailMessage, error) {
 	date, err := domain.ParseDate(b.Date)
 	if err != nil {
 		return emailMessage{}, err
@@ -71,7 +74,7 @@ func bookingEmail(b domain.Booking, baseURL string, cancelled bool) (emailMessag
 	content := struct {
 		Lang, Subject, Category, Title, Footer, Preheader, Greeting, DateLabel, DateTime string
 		Details, ActionURL, ActionLabel, ScheduleURL, ScheduleLabel                      string
-		Cancelled                                                                        bool
+		Cancelled, ShowScheduleLink                                                      bool
 	}{
 		Lang: lang, Title: copy.confirmed, Category: copy.category, Footer: copy.confirmation,
 		Greeting:  fmt.Sprintf("%s, %s! %s", copy.hello, b.Name, copy.reserved),
@@ -79,12 +82,19 @@ func bookingEmail(b domain.Booking, baseURL string, cancelled bool) (emailMessag
 		Details:   "Europe/Oslo · " + copy.duration,
 		ActionURL: baseURL + b.CalendarURL(), ActionLabel: copy.calendar,
 		ScheduleURL: baseURL + "/?lang=" + lang, ScheduleLabel: copy.schedule,
-		Cancelled: cancelled,
+		ShowScheduleLink: true,
 	}
-	if cancelled {
+	switch kind {
+	case "email_cancellation":
 		content.Title, content.Footer = copy.cancelled, copy.cancellation
 		content.Greeting = fmt.Sprintf("%s, %s! %s", copy.hello, b.Name, copy.removed)
 		content.ActionURL, content.ActionLabel = content.ScheduleURL, copy.rebook
+		content.Cancelled, content.ShowScheduleLink = true, false
+	case domain.EmailReminder:
+		content.Title, content.Footer = copy.reminder, copy.reminder
+		content.Greeting = fmt.Sprintf("%s, %s! %s", copy.hello, b.Name, copy.upcoming)
+		content.ActionURL, content.ActionLabel = content.ScheduleURL, copy.schedule
+		content.ShowScheduleLink = false
 	}
 	content.Subject = content.Title + " · KURUMA Tutor"
 	content.Preheader = content.Title + " · " + content.DateTime
@@ -108,7 +118,7 @@ func bookingEmail(b domain.Booking, baseURL string, cancelled bool) (emailMessag
 		"",
 		content.ActionLabel + ": " + content.ActionURL,
 	}
-	if !cancelled {
+	if content.ShowScheduleLink {
 		lines = append(lines, content.ScheduleLabel+": "+content.ScheduleURL)
 	}
 	return emailMessage{

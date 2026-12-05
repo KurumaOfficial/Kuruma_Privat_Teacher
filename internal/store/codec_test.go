@@ -3,6 +3,9 @@ package store
 import (
 	"strings"
 	"testing"
+	"time"
+
+	"ivankhm.com/kuruma-tutor/internal/domain"
 )
 
 func TestParseEventRecoversLegacyCancellationBookingID(t *testing.T) {
@@ -19,5 +22,17 @@ func TestParseEventRecoversLegacyCancellationBookingID(t *testing.T) {
 	row[0], row[2] = id+":email_confirmation", "email_confirmation"
 	if _, err = parseEvent(row); err == nil {
 		t.Fatal("accepted a mismatched email event booking identifier")
+	}
+}
+
+func TestReminderEventsRoundTrip(t *testing.T) {
+	id := strings.Repeat("a", 64)
+	now := time.Date(2027, 1, 9, 14, 50, 0, 0, time.UTC)
+	for _, kind := range []string{domain.EmailReminder, domain.TelegramReminder} {
+		event := domain.Event{ID: id + ":" + kind, BookingID: id, Kind: kind, Status: "pending", NextAt: now, UpdatedAt: now}
+		decoded, err := parseEvent(eventRow(event))
+		if err != nil || decoded != event {
+			t.Fatalf("reminder did not survive Sheets encoding: %+v, %v", decoded, err)
+		}
 	}
 }

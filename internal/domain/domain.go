@@ -217,6 +217,14 @@ type Event struct {
 	Attempts                    int
 	NextAt, UpdatedAt           time.Time
 }
+
+const (
+	EmailReminder    = "email_reminder"
+	TelegramReminder = "telegram_reminder"
+)
+
+func (e Event) IsReminder() bool { return e.Kind == EmailReminder || e.Kind == TelegramReminder }
+
 type State struct {
 	Weekly   Weekly
 	Bookings []Booking

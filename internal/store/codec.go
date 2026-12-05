@@ -135,7 +135,8 @@ func parseBooking(row []string) (domain.Booking, error) {
 }
 func parseEvent(row []string) (domain.Event, error) {
 	var e domain.Event
-	if len(row) != 7 || !slices.Contains([]string{"email_confirmation", "email_cancellation", "telegram_booking", "telegram_cancellation"}, row[2]) {
+	if len(row) != 7 || !slices.Contains([]string{"email_confirmation", "email_cancellation", domain.EmailReminder,
+		"telegram_booking", "telegram_cancellation", domain.TelegramReminder}, row[2]) {
 		return e, errSchema
 	}
 	if !slices.Contains([]string{"pending", "sent", "failed", "disabled"}, row[3]) {

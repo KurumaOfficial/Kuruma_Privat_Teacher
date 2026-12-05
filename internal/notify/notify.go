@@ -43,9 +43,9 @@ type Delivery struct {
 
 func (d Delivery) Enabled(kind string) bool {
 	switch kind {
-	case "email_confirmation", "email_cancellation":
+	case "email_confirmation", "email_cancellation", domain.EmailReminder:
 		return d.Resend.enabled() || d.SMTP.Address != ""
-	case "telegram_booking", "telegram_cancellation":
+	case "telegram_booking", "telegram_cancellation", domain.TelegramReminder:
 		return d.Telegram.Token != "" && d.Telegram.ChatID != ""
 	default:
 		return false
@@ -53,8 +53,8 @@ func (d Delivery) Enabled(kind string) bool {
 }
 func (d Delivery) Send(ctx context.Context, event domain.Event, b domain.Booking) error {
 	switch event.Kind {
-	case "email_confirmation", "email_cancellation":
-		email, err := bookingEmail(b, d.BaseURL, event.Kind == "email_cancellation")
+	case "email_confirmation", "email_cancellation", domain.EmailReminder:
+		email, err := bookingEmail(b, d.BaseURL, event.Kind)
 		if err != nil {
 			return errors.New("email rendering")
 		}
@@ -62,10 +62,10 @@ func (d Delivery) Send(ctx context.Context, event domain.Event, b domain.Booking
 			return d.Resend.send(ctx, b.Email, event.ID, email)
 		}
 		return d.SMTP.send(ctx, b.Email, email)
-	case "telegram_booking", "telegram_cancellation":
+	case "telegram_booking", "telegram_cancellation", domain.TelegramReminder:
 		return d.Telegram.call(ctx, "sendMessage", map[string]any{
 			"chat_id":              d.Telegram.ChatID,
-			"text":                 telegramBookingText(b, d.BaseURL, event.Kind == "telegram_cancellation"),
+			"text":                 telegramBookingText(b, d.BaseURL, event.Kind),
 			"parse_mode":           "HTML",
 			"link_preview_options": map[string]bool{"is_disabled": true},
 		}, nil)
@@ -74,10 +74,13 @@ func (d Delivery) Send(ctx context.Context, event domain.Event, b domain.Booking
 	}
 }
 
-func telegramBookingText(b domain.Booking, baseURL string, cancelled bool) string {
+func telegramBookingText(b domain.Booking, baseURL, kind string) string {
 	marker, title := "🟢", "Новая запись"
-	if cancelled {
+	switch kind {
+	case "telegram_cancellation":
 		marker, title = "🟠", "Запись отменена"
+	case domain.TelegramReminder:
+		marker, title = "🔔", "Скоро занятие"
 	}
 	mode := "Не указан"
 	switch b.Mode {
@@ -251,30 +254,58 @@ type Sender interface {
 // Run is single threaded. The outbox is retried after restart; a transport can
 // acknowledge a message immediately before a crash, so duplicate delivery is possible.
 func Run(ctx context.Context, repo store.Repository, sender Sender, wake <-chan struct{}, logger *slog.Logger) {
-	timer := time.NewTicker(15 * time.Second)
-	defer timer.Stop()
 	for ctx.Err() == nil {
-		deliverOne(ctx, repo, sender, logger)
+		worked, next := deliverOne(ctx, repo, sender, logger, time.Now)
+		if worked {
+			continue
+		}
+		wait := 15 * time.Second
+		if !next.IsZero() {
+			wait = min(wait, max(0, time.Until(next)))
+		}
+		timer := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return
 		case <-timer.C:
 		case <-wake:
+			timer.Stop()
 		}
 	}
 }
 
-func deliverOne(ctx context.Context, repo store.Repository, sender Sender, logger *slog.Logger) {
+func deliverOne(ctx context.Context, repo store.Repository, sender Sender, logger *slog.Logger, clock func() time.Time) (bool, time.Time) {
 	if !repo.Ready() {
-		return
+		return false, time.Time{}
 	}
 	state, err := repo.Read()
 	if err != nil {
-		return
+		return false, time.Time{}
 	}
-	now := time.Now().UTC()
+	now := clock().UTC()
+	emailEnabled, telegramEnabled := sender.Enabled(domain.EmailReminder), sender.Enabled(domain.TelegramReminder)
+	due, next := dueReminders(state, now, emailEnabled, telegramEnabled)
+	if len(due) > 0 {
+		saveCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+		state, err = repo.Update(saveCtx, func(current *domain.State) (bool, error) {
+			due, next = dueReminders(current, clock().UTC(), emailEnabled, telegramEnabled)
+			current.Events = append(current.Events, due...)
+			return len(due) > 0, nil
+		})
+		cancel()
+		if err != nil {
+			logger.Warn("reminder_queue_unavailable")
+			return false, time.Time{}
+		}
+	}
+	now = clock().UTC()
 	for _, e := range state.Events {
-		if (e.Status != "pending" && e.Status != "failed") || e.NextAt.IsZero() || e.NextAt.After(now) || !sender.Enabled(e.Kind) {
+		if (e.Status != "pending" && e.Status != "failed") || e.NextAt.IsZero() || !sender.Enabled(e.Kind) {
+			continue
+		}
+		if e.NextAt.After(now) {
+			next = earlier(next, e.NextAt)
 			continue
 		}
 		i := slices.IndexFunc(state.Bookings, func(b domain.Booking) bool { return b.ID == e.BookingID })
@@ -288,16 +319,27 @@ func deliverOne(ctx context.Context, repo store.Repository, sender Sender, logge
 		booking := state.Bookings[i]
 		statusMatches := (e.Kind != "email_confirmation" || booking.Status == "confirmed") &&
 			(e.Kind != "email_cancellation" || booking.Status == "cancelled")
+		timeout := 10 * time.Second
+		if e.IsReminder() {
+			remaining := booking.StartAt.Sub(clock())
+			timeout = min(timeout, remaining)
+			statusMatches = booking.Status == "confirmed" && remaining > 0 &&
+				(e.Kind != domain.EmailReminder || booking.Email != "")
+		}
 		if statusMatches {
-			sendCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			sendCtx, cancel := context.WithTimeout(ctx, timeout)
 			err := sender.Send(sendCtx, e, booking)
 			cancel()
+			result.UpdatedAt = clock().UTC()
 			result.Attempts++
 			result.Status = "sent"
 			if err != nil {
 				result.Status = "failed"
 				if result.Attempts < 6 {
-					result.NextAt = now.Add(time.Minute * time.Duration(1<<(result.Attempts-1)))
+					retry := result.UpdatedAt.Add(time.Minute * time.Duration(1<<(result.Attempts-1)))
+					if !e.IsReminder() || retry.Before(booking.StartAt) {
+						result.NextAt = retry
+					}
 				}
 				logger.Warn("notification_delivery_failed", "kind", e.Kind, "attempt", result.Attempts, "reason", err.Error())
 			}
@@ -315,7 +357,9 @@ func deliverOne(ctx context.Context, repo store.Repository, sender Sender, logge
 		cancel()
 		if err != nil {
 			logger.Warn("notification_status_unavailable", "kind", e.Kind)
+			return false, time.Time{}
 		}
-		return
+		return true, time.Time{}
 	}
+	return false, next
 }

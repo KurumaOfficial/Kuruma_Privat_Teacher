@@ -18,6 +18,7 @@ import (
 type testSender struct {
 	error
 	calls int
+	kinds []string
 }
 
 func TestOutboxSendsCancellationAndSuppressesStaleConfirmation(t *testing.T) {
@@ -38,7 +39,7 @@ func TestOutboxSendsCancellationAndSuppressesStaleConfirmation(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	sender := &testSender{}
 	for range 3 {
-		deliverOne(ctx, repo, sender, logger)
+		deliverOne(ctx, repo, sender, logger, time.Now)
 	}
 	state, _ := repo.Read()
 	if sender.calls != 1 || state.Events[0].Status != "disabled" || state.Events[1].Status != "sent" {
@@ -54,6 +55,7 @@ func TestTelegramAlertIncludesBookingDetails(t *testing.T) {
 	for _, tc := range []struct{ kind, heading string }{
 		{"telegram_booking", "🟢 <b>Новая запись</b>"},
 		{"telegram_cancellation", "🟠 <b>Запись отменена</b>"},
+		{domain.TelegramReminder, "🔔 <b>Скоро занятие</b>"},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			telegram := NewTelegram("fake-test-token", "1234")
@@ -94,8 +96,9 @@ func TestTelegramAlertIncludesBookingDetails(t *testing.T) {
 }
 
 func (s *testSender) Enabled(string) bool { return true }
-func (s *testSender) Send(context.Context, domain.Event, domain.Booking) error {
+func (s *testSender) Send(_ context.Context, event domain.Event, _ domain.Booking) error {
 	s.calls++
+	s.kinds = append(s.kinds, event.Kind)
 	return s.error
 }
 func TestOutboxKeepsBookingOnTransportFailure(t *testing.T) {
@@ -112,12 +115,12 @@ func TestOutboxKeepsBookingOnTransportFailure(t *testing.T) {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	sender := &testSender{error: errors.New("transport unavailable")}
-	deliverOne(ctx, repo, sender, log)
+	deliverOne(ctx, repo, sender, log, time.Now)
 	state, _ := repo.Read()
 	if sender.calls != 1 || state.Bookings[0].Status != "confirmed" || state.Events[0].Status != "failed" || state.Events[0].NextAt.Before(now) {
 		t.Fatal("transport failure changed booking or lost retry")
 	}
-	deliverOne(ctx, repo, sender, log)
+	deliverOne(ctx, repo, sender, log, time.Now)
 	if sender.calls != 1 {
 		t.Fatal("retry happened before scheduled backoff")
 	}
@@ -126,7 +129,7 @@ func TestOutboxKeepsBookingOnTransportFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	sender.error = nil
-	deliverOne(ctx, repo, sender, log)
+	deliverOne(ctx, repo, sender, log, time.Now)
 	state, _ = repo.Read()
 	if state.Events[0].Status != "sent" || state.Events[0].Attempts != 2 || !state.Events[0].NextAt.IsZero() {
 		t.Fatal("successful retry was not recorded")

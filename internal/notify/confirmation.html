@@ -53,7 +53,7 @@
                   </td>
                 </tr>
               </table>
-              {{if not .Cancelled}}<p style="margin:19px 0 0;font-size:14px;line-height:1.5;">
+              {{if .ShowScheduleLink}}<p style="margin:19px 0 0;font-size:14px;line-height:1.5;">
                 <a class="mail-link" href="{{.ScheduleURL}}" style="color:#171717;font-weight:700;text-decoration:underline;">{{.ScheduleLabel}}</a>
               </p>{{end}}
             </td>
