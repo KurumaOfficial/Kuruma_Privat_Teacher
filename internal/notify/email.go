@@ -32,7 +32,7 @@ type emailCopy struct {
 	reminder, upcoming                               string
 	category, hello, reserved, removed, dateTime     string
 	at, duration, online, inPerson, calendar         string
-	schedule, rebook                                 string
+	schedule, rebook, daySuffix                      string
 	months                                           [12]string
 }
 
@@ -59,6 +59,28 @@ var bookingEmailCopy = map[string]emailCopy{
 		schedule: "Відкрити розклад", rebook: "Обрати інший час",
 		months: [12]string{"січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"},
 	},
+	"en": {
+		confirmed: "Booking confirmed", cancelled: "Booking cancelled",
+		confirmation: "Booking confirmation", cancellation: "Booking cancellation",
+		reminder: "Lesson reminder", upcoming: "Your lesson will start soon.",
+		category: "Private lessons", hello: "Hello",
+		reserved: "Your lesson is booked.", removed: "Your lesson has been cancelled. You can book another time.",
+		dateTime: "Date and time", at: "at", duration: "Duration — 60 minutes",
+		online: "Online", inPerson: "In person", calendar: "Add to calendar (.ics)",
+		schedule: "View the schedule", rebook: "Choose another time",
+		months: [12]string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"},
+	},
+	"nb": {
+		confirmed: "Bestillingen er bekreftet", cancelled: "Timen er avbestilt",
+		confirmation: "Bestillingsbekreftelse", cancellation: "Avbestilling",
+		reminder: "Påminnelse om timen din", upcoming: "Timen din begynner snart.",
+		category: "Privattimer", hello: "Hei",
+		reserved: "Timen er reservert for deg.", removed: "Timen din er avbestilt. Du kan bestille en ny tid.",
+		dateTime: "Dato og klokkeslett", at: "kl.", daySuffix: ".", duration: "Varighet — 60 minutter",
+		online: "På nett", inPerson: "Ved oppmøte", calendar: "Legg til i kalenderen (.ics)",
+		schedule: "Se timeplanen", rebook: "Velg et nytt tidspunkt",
+		months: [12]string{"januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember"},
+	},
 }
 
 func bookingEmail(b domain.Booking, baseURL, kind string) (emailMessage, error) {
@@ -78,7 +100,7 @@ func bookingEmail(b domain.Booking, baseURL, kind string) (emailMessage, error) 
 	}{
 		Lang: lang, Title: copy.confirmed, Category: copy.category, Footer: copy.confirmation,
 		Greeting:  fmt.Sprintf("%s, %s! %s", copy.hello, b.Name, copy.reserved),
-		DateLabel: copy.dateTime, DateTime: fmt.Sprintf("%d %s %d %s %s", date.Day(), copy.months[date.Month()-1], date.Year(), copy.at, b.Time),
+		DateLabel: copy.dateTime, DateTime: fmt.Sprintf("%d%s %s %d %s %s", date.Day(), copy.daySuffix, copy.months[date.Month()-1], date.Year(), copy.at, b.Time),
 		Details:   "Europe/Oslo · " + copy.duration,
 		ActionURL: baseURL + b.CalendarURL(), ActionLabel: copy.calendar,
 		ScheduleURL: baseURL + "/?lang=" + lang, ScheduleLabel: copy.schedule,

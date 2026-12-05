@@ -124,10 +124,13 @@ func (in *BookingInput) Normalize() error {
 	if in.Mode != "" && in.Mode != "online" && in.Mode != "inperson" {
 		return Invalid("Выберите формат занятия.")
 	}
-	if in.Lang == "ua" {
+	switch in.Lang {
+	case "ua":
 		in.Lang = "uk"
-	}
-	if in.Lang != "" && in.Lang != "uk" && in.Lang != "ru" {
+	case "no":
+		in.Lang = "nb"
+	case "", "uk", "ru", "en", "nb":
+	default:
 		return Invalid("Выберите поддерживаемый язык.")
 	}
 	if in.Topic, err = Text(in.Topic, 0, 120, false); err != nil {

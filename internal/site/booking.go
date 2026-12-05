@@ -142,9 +142,18 @@ func calendarText(value string) string {
 }
 func ics(b domain.Booking) string {
 	const utc = "20060102T150405Z"
+	summary := "Индивидуальное занятие"
+	switch b.Lang {
+	case "uk":
+		summary = "Індивідуальне заняття"
+	case "en":
+		summary = "Private lesson"
+	case "nb":
+		summary = "Privattime"
+	}
 	lines := []string{"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Kuruma Tutor//Booking//RU", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
 		"UID:" + b.ID + "@ivankhm.com", "DTSTAMP:" + b.CreatedAt.UTC().Format(utc), "DTSTART:" + b.StartAt.UTC().Format(utc), "DTEND:" + b.EndAt.UTC().Format(utc),
-		"SUMMARY:" + calendarText("Индивидуальное занятие · KURUMA Tutor"), "STATUS:CONFIRMED", "END:VEVENT", "END:VCALENDAR",
+		"SUMMARY:" + calendarText(summary+" · KURUMA Tutor"), "STATUS:CONFIRMED", "END:VEVENT", "END:VCALENDAR",
 	}
 	for i, line := range lines {
 		lines[i] = foldCalendarLine(line)

@@ -158,7 +158,7 @@ export function BookingDialog({ slot, onClose, onRefresh, attempt, restoreId }: 
             </div>
           </fieldset>
           {form.mode === 'online' ? <OnlineContacts/> : <div className="location-preview">
-            <div className="location-details"><div><strong>{t('meeting')}</strong><span>59.981369, 12.120114 · Norway</span></div>
+            <div className="location-details"><div><strong>{t('meeting')}</strong><span>59.981369, 12.120114 · {t('locationCountry')}</span></div>
               <a href={mapURL} target="_blank" rel="noreferrer">{t('openMap')}</a></div>
             <iframe title={t('mapTitle')} src={mapEmbed} loading="lazy" referrerPolicy="no-referrer"/>
             <p className="map-caption">{t('mapCaption')}</p>

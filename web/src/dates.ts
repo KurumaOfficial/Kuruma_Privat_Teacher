@@ -6,7 +6,15 @@ const oslo = new Intl.DateTimeFormat('sv-SE', {
 export const dayNames = {
   uk: ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', 'П’ятниця', 'Субота'],
   ru: ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'],
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  nb: ['Søndag', 'Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag'],
 };
+export const dayAxis = {
+  uk: ['Пн', '', 'Ср', '', 'Пт', '', 'Нд'],
+  ru: ['Пн', '', 'Ср', '', 'Пт', '', 'Вс'],
+  en: ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'],
+  nb: ['Man', '', 'Ons', '', 'Fre', '', 'Søn'],
+} satisfies Record<Lang, string[]>;
 export const osloDate = (now: Date) => oslo.format(now);
 export const asDate = (date: string) => new Date(date + 'T12:00:00Z');
 export const weekday = (date: string) => asDate(date).getUTCDay();
@@ -24,6 +32,9 @@ function dateFormatters(locale: string) {
     month: new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }),
   };
 }
-const formatters = { uk: dateFormatters('uk-UA'), ru: dateFormatters('ru-RU') };
+const formatters = {
+  uk: dateFormatters('uk-UA'), ru: dateFormatters('ru-RU'),
+  en: dateFormatters('en-GB'), nb: dateFormatters('nb-NO'),
+} satisfies Record<Lang, ReturnType<typeof dateFormatters>>;
 export const labelDate = (date: string, style: keyof ReturnType<typeof dateFormatters> = 'short', lang: Lang = 'uk') =>
   formatters[lang][style].format(asDate(date));

@@ -49,15 +49,17 @@ func TestOutboxSendsCancellationAndSuppressesStaleConfirmation(t *testing.T) {
 
 func TestTelegramAlertIncludesBookingDetails(t *testing.T) {
 	b := emailBooking()
-	b.Name, b.Lang = "Ученица <QA> & семья", "uk"
+	b.Name = "Ученица <QA> & семья"
 	b.StartAt = time.Date(2027, 7, 8, 14, 0, 0, 0, time.UTC)
 	b.EndAt = b.StartAt.Add(time.Hour)
-	for _, tc := range []struct{ kind, heading string }{
-		{"telegram_booking", "🟢 <b>Новая запись</b>"},
-		{"telegram_cancellation", "🟠 <b>Запись отменена</b>"},
-		{domain.TelegramReminder, "🔔 <b>Скоро занятие</b>"},
+	for _, tc := range []struct{ kind, heading, lang, language string }{
+		{"telegram_booking", "🟢 <b>Новая запись</b>", "en", "Английский"},
+		{"telegram_cancellation", "🟠 <b>Запись отменена</b>", "uk", "Украинский"},
+		{domain.TelegramReminder, "🔔 <b>Скоро занятие</b>", "nb", "Норвежский (букмол)"},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
+			booking := b
+			booking.Lang = tc.lang
 			telegram := NewTelegram("fake-test-token", "1234")
 			telegram.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
 				var body struct {
@@ -71,7 +73,7 @@ func TestTelegramAlertIncludesBookingDetails(t *testing.T) {
 				}
 				for _, expected := range []string{
 					tc.heading, "<b>08.07.2027, 16:00–17:00</b>", "Ученица &lt;QA&gt; &amp; семья",
-					"Очно", "Украинский", "<code>appointment-</code>", `href="https://ivankhm.com/admin"`,
+					"Очно", tc.language, "<code>appointment-</code>", `href="https://ivankhm.com/admin"`,
 				} {
 					if !strings.Contains(body.Text, expected) {
 						t.Fatalf("alert missing %q", expected)
@@ -88,7 +90,7 @@ func TestTelegramAlertIncludesBookingDetails(t *testing.T) {
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"ok":true}`))}, nil
 			})
 			sender := Delivery{Telegram: telegram, BaseURL: "https://ivankhm.com"}
-			if err := sender.Send(context.Background(), NewEvent(b.ID, tc.kind, true, time.Now()), b); err != nil {
+			if err := sender.Send(context.Background(), NewEvent(booking.ID, tc.kind, true, time.Now()), booking); err != nil {
 				t.Fatal(err)
 			}
 		})

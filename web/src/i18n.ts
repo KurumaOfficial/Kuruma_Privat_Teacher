@@ -1,15 +1,30 @@
-export type Lang = 'uk' | 'ru';
+import { bokmal, english } from './translations';
+
+export const languages = [
+  { code: 'uk', short: 'УКР', name: 'Українська' },
+  { code: 'ru', short: 'РУС', name: 'Русский' },
+  { code: 'en', short: 'EN', name: 'English' },
+  { code: 'nb', short: 'NO', name: 'Norsk bokmål' },
+] as const;
+export type Lang = typeof languages[number]['code'];
+
 const key = 'kuruma-tutor-lang';
+function parseLang(value: string | null): Lang | undefined {
+  if (value === 'ua') return 'uk';
+  if (value === 'no') return 'nb';
+  return languages.find(({ code }) => code === value)?.code;
+}
+
 export function readLang(): Lang {
-  const requested = new URLSearchParams(location.search).get('lang');
-  if (requested === 'uk' || requested === 'ru') return requested;
-  try { return localStorage.getItem(key) === 'ru' ? 'ru' : 'uk'; }
+  const requested = parseLang(new URLSearchParams(location.search).get('lang'));
+  if (requested) return requested;
+  try { return parseLang(localStorage.getItem(key)) ?? 'uk'; }
   catch { return 'uk'; }
 }
 export function setDocumentLang(lang: Lang) {
   document.documentElement.lang = lang;
   const url = new URL(location.href);
-  if (url.searchParams.get('lang') === lang) {
+  if (parseLang(url.searchParams.get('lang')) === lang) {
     url.searchParams.delete('lang');
     history.replaceState(history.state, '', url);
   }
@@ -98,6 +113,7 @@ const copy = {
   discordCopied: ['Ім’я Discord скопійовано.', 'Имя Discord скопировано.'],
   discordCopyFailed: ['Не вдалося скопіювати. Виділіть ім’я вручну.', 'Не удалось скопировать. Выделите имя вручную.'],
   meeting: ['Місце проведення', 'Место проведения'],
+  locationCountry: ['Норвегія', 'Норвегия'],
   openMap: ['Відкрити в Google Maps', 'Открыть в Google Maps'],
   mapTitle: ['Місце очного заняття на Google Maps', 'Место очного занятия на Google Maps'],
   mapCaption: ['Карта Google завантажується після вибору очного заняття.', 'Карта Google загружается после выбора очного занятия.'],
@@ -128,5 +144,9 @@ const copy = {
   slowDown: ['Забагато запитів. Спробуйте пізніше.', 'Слишком много запросов. Повторите позже.'],
 } as const;
 export type TextKey = keyof typeof copy;
-export const langText = (lang: Lang, key: TextKey) => copy[key][lang === 'uk' ? 0 : 1];
+export function langText(lang: Lang, key: TextKey) {
+  if (lang === 'en') return english[key];
+  if (lang === 'nb') return bokmal[key];
+  return copy[key][lang === 'uk' ? 0 : 1];
+}
 export const lessonPrice = '250 kr';

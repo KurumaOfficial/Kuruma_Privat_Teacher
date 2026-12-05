@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, ChevronDown, Monitor, Moon, Sun } from 'lucide-react';
-import { langText, readLang, setDocumentLang, type Lang, type TextKey } from './i18n';
+import { languages, langText, readLang, setDocumentLang, type Lang, type TextKey } from './i18n';
 import { getBrandLogo, getTheme, setTheme, subscribeTheme, themeOptions } from './theme';
 
 const Locale = createContext<{ lang: Lang; change: (lang: Lang) => void }>({ lang: 'uk', change: () => undefined });
@@ -25,12 +25,10 @@ export function Brand({ winter = false }: { winter?: boolean }) {
 }
 export function LanguagePicker() {
   const { lang, change, t } = useLocale();
-  return <div className="langs" role="group" aria-label={t('language')}>
-    {(['uk', 'ru'] as const).map((item) => <button key={item} type="button" lang={item}
-      className={'lang' + (lang === item ? ' active' : '')} aria-pressed={lang === item} onClick={() => change(item)}>
-      {item === 'uk' ? 'УКР' : 'РУС'}
-    </button>)}
-  </div>;
+  return <HeaderMenu kind="language" label={t('language')} selected={lang} onChange={change}
+    choices={languages.map(({code, name}) => ({ value:code, label:name, lang:code }))}>
+    <span className="language-trigger-text" aria-hidden="true">{languages.find(({code}) => code === lang)?.short}</span>
+  </HeaderMenu>;
 }
 
 const themeItems = {
@@ -42,6 +40,26 @@ const themeItems = {
 export function ThemePicker() {
   const { t } = useLocale();
   const theme = useSyncExternalStore(subscribeTheme, getTheme);
+  return <HeaderMenu kind="theme" label={t('theme')} selected={theme} onChange={setTheme}
+    choices={themeOptions.map((value) => {
+      const { label, Icon } = themeItems[value];
+      return { value, label:t(label), icon:<Icon size={17} aria-hidden="true"/> };
+    })}>
+    <span className="theme-trigger-icon" aria-hidden="true">
+      <Sun size={16} className="theme-sun"/>
+      <Moon size={16} className="theme-moon"/>
+    </span>
+  </HeaderMenu>;
+}
+
+function HeaderMenu<Value extends string>({ kind, label, selected, choices, onChange, children }: {
+  kind: 'theme' | 'language';
+  label: string;
+  selected: Value;
+  choices: readonly { value: Value; label: string; icon?: ReactNode; lang?: Lang }[];
+  onChange: (value: Value) => void;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -86,33 +104,27 @@ export function ThemePicker() {
     items[next[event.key as keyof typeof next]]?.focus({ preventScroll: true });
   }
 
-  return <div className="theme-picker" ref={root} onBlur={(event) => {
+  return <div className={`header-picker ${kind}-picker`} ref={root} onBlur={(event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
   }}>
-    <button type="button" className="theme-trigger" ref={trigger} id={menuId + '-trigger'}
-      title={t('theme')} aria-label={t('theme')} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
-      onClick={() => open ? close() : show(themeOptions.indexOf(theme))} onKeyDown={(event) => {
+    <button type="button" className={`header-trigger ${kind}-trigger`} ref={trigger} id={menuId + '-trigger'}
+      title={label} aria-label={label} aria-description={choices.find(({ value }) => value === selected)?.label}
+      aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+      onClick={() => open ? close() : show(choices.findIndex(({value}) => value === selected))} onKeyDown={(event) => {
         if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
           event.preventDefault();
-          show(event.key === 'ArrowDown' ? 0 : themeOptions.length - 1);
+          show(event.key === 'ArrowDown' ? 0 : choices.length - 1);
         }
       }}>
-      <span className="theme-trigger-icon" aria-hidden="true">
-        <Sun size={16} className="theme-sun"/>
-        <Moon size={16} className="theme-moon"/>
-      </span>
-      <ChevronDown size={12} className="theme-chevron" aria-hidden="true"/>
+      {children}
+      <ChevronDown size={12} className="header-chevron" aria-hidden="true"/>
     </button>
-    {open && <div id={menuId} className="theme-menu" role="menu" aria-labelledby={menuId + '-trigger'} ref={menu} onKeyDown={handleMenuKeys}>
-      {themeOptions.map((option) => {
-        const { label, Icon } = themeItems[option];
-        return <button key={option} type="button" role="menuitemradio" aria-checked={theme === option} tabIndex={-1}
-          className="theme-option" onClick={() => { setTheme(option); close(); }}>
-          <Icon size={17} aria-hidden="true"/>
-          {t(label)}
-          {theme === option && <Check className="theme-check" size={16} aria-hidden="true"/>}
-        </button>;
-      })}
+    {open && <div id={menuId} className="header-menu" role="menu" aria-labelledby={menuId + '-trigger'} ref={menu} onKeyDown={handleMenuKeys}>
+      {choices.map(({ value, label:choiceLabel, icon, lang }) => <button key={value} type="button" role="menuitemradio" lang={lang}
+        aria-checked={selected === value} className="header-option" tabIndex={-1} onClick={() => { onChange(value); close(); }}>
+        {icon}<span>{choiceLabel}</span>
+        {selected === value && <Check className="header-check" size={16} aria-hidden="true"/>}
+      </button>)}
     </div>}
   </div>;
 }

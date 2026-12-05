@@ -3,9 +3,13 @@ import { join } from 'node:path';
 
 const password = process.env.KT_TEST_PASSWORD ?? 'isolated-e2e-password';
 const screenshotDir = process.env.KT_SCREENSHOTS_DIR;
+async function chooseLanguage(page: Page, name: string) {
+  await page.locator('.language-trigger').click();
+  await page.getByRole('menuitemradio', { name, exact: true }).click();
+}
 async function openBooking(page: Page, time = '17:30') {
   await page.goto('/');
-  await page.getByRole('button', { name: 'РУС' }).click();
+  await chooseLanguage(page, 'Русский');
   await page.locator('#quick-date-2027-03-26').click();
   await expect(page.getByRole('button', { name: 'Записаться · 16:00' })).toBeEnabled();
   await page.locator('button.slot', { hasText: new RegExp('^' + time + '$') }).click();
@@ -57,7 +61,7 @@ for (const [width, height] of [[1440, 900], [768, 1024], [390, 844], [320, 740]]
     if (screenshotDir && (width === 1440 || width === 390)) {
       await page.screenshot({ path: join(screenshotDir, 'kuruma-' + width + '.png'), fullPage: true });
     }
-    await page.getByRole('button', { name: 'РУС' }).click();
+    await chooseLanguage(page, 'Русский');
     await expect(page.getByRole('region', { name: 'Ближайшие свободные дни' }).getByText('Найдите удобное время для занятия', { exact: true })).toBeVisible();
     const day = page.locator('button[data-date="2027-03-26"]');
     await day.focus();
@@ -164,6 +168,58 @@ test('live booking, focus, calendar export, protected admin, weekly, blocking, C
   expect((await page.request.get(privateSource!)).status()).toBe(404);
 });
 
+for (const item of [
+  {
+    lang: 'en', name: 'English', date: '2027-03-29', dateLabel: '29 March',
+    heading: 'Programming for beginners', book: 'Book', modal: 'New booking',
+    email: 'Email address (optional)', confirm: 'Confirm booking', created: 'Booking confirmed',
+    calendar: 'Add to calendar (.ics)', summary: 'Private lesson', login: 'Tutor sign-in', signIn: 'Sign in',
+    dashboard: 'Manage lessons', calendarHeading: 'Availability calendar',
+  },
+  {
+    lang: 'nb', name: 'Norsk bokmål', date: '2027-03-30', dateLabel: '30. mars',
+    heading: 'Programmering for nybegynnere', book: 'Bestill', modal: 'Ny bestilling',
+    email: 'E-postadresse (valgfritt)', confirm: 'Bekreft bestillingen', created: 'Bestillingen er bekreftet',
+    calendar: 'Legg til i kalenderen (.ics)', summary: 'Privattime', login: 'Innlogging for lærer', signIn: 'Logg inn',
+    dashboard: 'Administrer undervisningen', calendarHeading: 'Kalender med ledige tider',
+  },
+] as const) {
+  test('booking, calendar export and admin in ' + item.name, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 820 });
+    await page.goto('/');
+    await chooseLanguage(page, item.name);
+    await expect(page.locator('html')).toHaveAttribute('lang', item.lang);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: item.heading })).toBeVisible();
+    const toggle = page.locator('.calendar-toggle');
+    await toggle.click();
+    await expect(page.getByRole('heading', { name: item.calendarHeading })).toBeVisible();
+    await toggle.click();
+    const day = page.locator('#quick-date-' + item.date);
+    await expect(day).toContainText(item.dateLabel);
+    await day.click();
+    await page.getByRole('button', { name: item.book + ' · 16:00' }).click();
+    const dialog = page.getByRole('dialog', { name: item.modal });
+    await dialog.locator('#student-name').fill(item.name + ' Student QA');
+    await dialog.locator('#student-phone').fill('+4740012345');
+    await dialog.getByLabel(item.email).fill('student@example.test');
+    const posted = page.waitForRequest((req) => req.method() === 'POST' && req.url().endsWith('/api/v1/bookings'));
+    await dialog.getByRole('button', { name: item.confirm }).click();
+    expect((await posted).postDataJSON().lang).toBe(item.lang);
+    await expect(page.getByRole('heading', { name: item.created })).toBeVisible();
+    const calendar = await page.getByRole('link', { name: item.calendar }).getAttribute('href');
+    const ics = await page.request.get(calendar!);
+    expect(await ics.text()).toContain('SUMMARY:' + item.summary + ' · KURUMA Tutor');
+    await page.goto('/admin');
+    await expect(page.getByRole('heading', { name: item.login })).toBeVisible();
+    await page.locator('#password').fill(password);
+    await page.getByRole('button', { name: item.signIn }).click();
+    await expect(page.getByRole('heading', { name: item.dashboard })).toBeVisible();
+    await expect(page.getByText(item.name + ' Student QA')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+}
+
 test('lesson description and theme follow locale, Oslo time and manual preference', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.clock.install({ time: new Date('2027-03-26T21:59:00Z') });
@@ -210,7 +266,7 @@ test('lesson description and theme follow locale, Oslo time and manual preferenc
   await expect(html).toHaveAttribute('data-theme', 'light');
   await theme.click();
   await option('Темна').click();
-  await page.getByRole('button', { name: 'РУС' }).click();
+  await chooseLanguage(page, 'Русский');
   await expect(page.getByRole('region', { name: 'Уроки программирования с нуля' })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 740 });
   const heading = page.getByRole('heading', { name: 'Уроки программирования с нуля' });
@@ -270,7 +326,7 @@ test('theme menu supports arrow keys, escape, tab and click outside', async ({ p
   await theme.click();
   await page.keyboard.press('Tab');
   await expect(menu).toBeHidden();
-  await expect(page.getByRole('button', { name: 'УКР' })).toBeFocused();
+  await expect(page.locator('.language-trigger')).toBeFocused();
   await theme.click();
   await page.getByText('Від 9 до 50 років').click();
   await expect(menu).toBeHidden();

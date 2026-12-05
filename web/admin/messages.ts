@@ -53,4 +53,61 @@ const copy = {
   return: ['Назад', 'Назад'],
 } as const;
 export type AdminKey = keyof typeof copy;
-export const adminText = (lang: Lang, key: AdminKey) => copy[key][lang === 'uk' ? 0 : 1];
+const other = {
+  logout: ['Sign out', 'Logg ut'],
+  room: ['Tutor dashboard', 'Lærerens kontrollpanel'],
+  demo: ['Demo mode', 'Demomodus'],
+  adminTitle: ['Manage lessons', 'Administrer undervisningen'],
+  adminDesc: ['Manage student bookings, teaching hours and days off.', 'Administrer bestillinger, undervisningstider og fridager.'],
+  export: ['Export CSV', 'Eksporter CSV'],
+  reset: ['Reset demo', 'Nullstill demo'],
+  resetQuestion: ['Reset the demo?', 'Nullstille demoen?'],
+  resetDescription: ['Demo bookings and days off will be deleted. The original schedule will be restored.', 'Demobestillinger og fridager slettes. Den opprinnelige timeplanen gjenopprettes.'],
+  resetSuccess: ['Demo data reset.', 'Demodataene er nullstilt.'],
+  statTotal: ['Total bookings', 'Bestillinger totalt'],
+  statActive: ['active bookings', 'aktive bestillinger'],
+  statWeek: ['This week', 'Denne uken'],
+  statUpcoming: ['upcoming lessons', 'kommende timer'],
+  statFree: ['Open slots', 'Ledige tider'],
+  statTwoWeeks: ['over the next 14 days', 'de neste 14 dagene'],
+  statBlocked: ['Blocked dates', 'Stengte datoer'],
+  statManual: ['blocked manually', 'stengt manuelt'],
+  students: ['Student bookings', 'Elevbestillinger'],
+  search: ['Search bookings', 'Søk i bestillinger'],
+  searchPlaceholder: ['Name, phone, email or topic', 'Navn, telefon, e-post eller emne'],
+  all: ['All', 'Alle'],
+  future: ['Upcoming', 'Kommende'],
+  noBookings: ['No bookings', 'Ingen bestillinger'],
+  tryAnother: ['Try a different search.', 'Prøv et annet søk.'],
+  bookingEmpty: ['New bookings will appear here.', 'Nye bestillinger vises her.'],
+  cancel: ['Cancel', 'Avbryt'],
+  cancelBooking: ['Cancel booking', 'Avbestill timen'],
+  cancelQuestion: ['Cancel this booking?', 'Avbestille timen?'],
+  confirmCancellation: ['Confirm cancellation', 'Bekreft avbestillingen'],
+  cancelled: ['Booking cancelled.', 'Timen er avbestilt.'],
+  closeDate: ['Block a date', 'Steng en dato'],
+  closeDateSub: ['Existing bookings stay confirmed when you block a date.', 'Eksisterende bestillinger beholdes når du stenger en dato.'],
+  date: ['Date', 'Dato'],
+  reason: ['Reason (optional)', 'Årsak (valgfritt)'],
+  reasonPlaceholder: ['For example, holiday', 'For eksempel ferie'],
+  blockDate: ['Block the selected day', 'Steng den valgte dagen'],
+  blockSuccess: ['Date blocked.', 'Datoen er stengt.'],
+  openDate: ['Reopen date', 'Åpne datoen igjen'],
+  open: ['Reopen', 'Åpne igjen'],
+  openSuccess: ['Date reopened.', 'Datoen er åpnet igjen.'],
+  weekTitle: ['Weekly schedule', 'Ukentlig timeplan'],
+  weekDesc: ['Enter start times in HH:MM format, separated by commas.', 'Skriv inn starttidene som TT:MM, med komma mellom.'],
+  weekHelp: ['Times are in Europe/Oslo. Changes apply to available dates. Existing bookings stay confirmed.', 'Tidene er oppgitt i Europe/Oslo. Endringer gjelder ledige datoer. Eksisterende bestillinger beholdes.'],
+  weekError: ['Enter up to 20 unique times in HH:MM format, separated by commas.', 'Oppgi inntil 20 ulike klokkeslett som TT:MM, med komma mellom.'],
+  save: ['Save schedule', 'Lagre timeplanen'],
+  saving: ['Saving…', 'Lagrer…'],
+  saved: ['Schedule saved.', 'Timeplanen er lagret.'],
+  refresh: ['Refresh data', 'Oppdater data'],
+  return: ['Back', 'Tilbake'],
+} satisfies Record<AdminKey, readonly [string, string]>;
+
+export function adminText(lang: Lang, key: AdminKey) {
+  if (lang === 'en') return other[key][0];
+  if (lang === 'nb') return other[key][1];
+  return copy[key][lang === 'uk' ? 0 : 1];
+}

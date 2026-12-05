@@ -1,6 +1,6 @@
 import { useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
-import { dayNames, labelDate, shift, weekday } from './dates';
+import { dayAxis, dayNames, labelDate, shift, weekday } from './dates';
 import { lessonPrice, type TextKey } from './i18n';
 import { Feedback, useLocale } from './ui';
 
@@ -94,7 +94,9 @@ export function Heatmap({ start, today, days, offset, selected, busy, error, onO
             {months.map(({ date, column, weeks }) => <span key={date} className={weeks === 1 ? 'short-month' : undefined}
               style={{ gridColumn: `${column} / span ${weeks}` }}>{labelDate(date, 'month', lang).replace('.', '')}</span>)}
           </div>
-          <div className="days-axis" aria-hidden="true"><span>Пн</span><span/><span>Ср</span><span/><span>Пт</span><span/><span>{lang === 'uk' ? 'Нд' : 'Вс'}</span></div>
+          <div className="days-axis" aria-hidden="true">
+            {dayAxis[lang].map((label, row) => <span key={row}>{label}</span>)}
+          </div>
           <div className="heatmap" role="group" aria-label={t('days')} aria-busy={busy}>
             {numbers.map((date) => {
               const day = dates.get(date);

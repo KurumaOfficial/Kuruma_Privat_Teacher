@@ -130,6 +130,12 @@ func TestLocalizedBookingEmails(t *testing.T) {
 		{"uk", "email_cancellation", "Запис скасовано", "26 березня 2027 о 17:30", "Обрати інший час"},
 		{"ru", domain.EmailReminder, "Напоминание о занятии", "26 марта 2027 в 17:30", "Открыть расписание"},
 		{"uk", domain.EmailReminder, "Нагадування про заняття", "26 березня 2027 о 17:30", "Відкрити розклад"},
+		{"en", "email_confirmation", "Booking confirmed", "26 March 2027 at 17:30", "Add to calendar"},
+		{"en", "email_cancellation", "Booking cancelled", "26 March 2027 at 17:30", "Choose another time"},
+		{"en", domain.EmailReminder, "Lesson reminder", "26 March 2027 at 17:30", "View the schedule"},
+		{"nb", "email_confirmation", "Bestillingen er bekreftet", "26. mars 2027 kl. 17:30", "Legg til i kalenderen"},
+		{"nb", "email_cancellation", "Timen er avbestilt", "26. mars 2027 kl. 17:30", "Velg et nytt tidspunkt"},
+		{"nb", domain.EmailReminder, "Påminnelse om timen din", "26. mars 2027 kl. 17:30", "Se timeplanen"},
 	} {
 		t.Run(tc.subject, func(t *testing.T) {
 			b := emailBooking()
