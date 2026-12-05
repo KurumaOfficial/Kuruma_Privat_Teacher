@@ -16,6 +16,8 @@ function readTheme(): ThemePreference {
 
 let preference = readTheme();
 export const getTheme = () => preference;
+export const getBrandLogo = () => document.documentElement.dataset.theme === 'dark'
+  ? '/brand/kuruma-logo-dark.svg' : '/brand/kuruma-logo.svg';
 export function subscribeTheme(fn: () => void) {
   subscribers.add(fn);
   return () => { subscribers.delete(fn); };
@@ -27,13 +29,13 @@ function applyTheme() {
     ? (browserDark.matches || hour >= 23 || hour < 6 ? 'dark' : 'light')
     : preference;
   document.documentElement.dataset.theme = resolved;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#111620' : '#f7f9fc');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#131414' : '#f5f5f3');
+  subscribers.forEach((fn) => fn());
 }
 
 function updateTheme(value: ThemePreference) {
   preference = value;
   applyTheme();
-  subscribers.forEach((fn) => fn());
 }
 
 export function setTheme(value: ThemePreference) {

@@ -88,6 +88,7 @@ func NewApp(cfg Config, repo store.Repository, wake chan<- struct{}) (*fiber.App
 	app.Use(recover.New(), s.headers)
 	app.Get("/", s.home)
 	app.Get("/brand/kuruma-logo.svg", s.brandLogo)
+	app.Get("/brand/kuruma-logo-dark.svg", s.brandLogoDark)
 	app.Get("/brand/kuruma-icon.svg", s.favicon)
 	app.Get("/favicon.svg", s.favicon)
 	app.Get("/favicon.ico", func(c fiber.Ctx) error { return c.Redirect().To("/favicon.svg") })

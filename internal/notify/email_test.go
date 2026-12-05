@@ -140,6 +140,10 @@ func TestLocalizedBookingEmails(t *testing.T) {
 			if email.Subject != tc.subject+" · KURUMA Tutor" || !strings.Contains(email.HTML, `lang="`+tc.lang+`"`) {
 				t.Fatalf("unexpected subject or locale: %s", email.Subject)
 			}
+			if !strings.Contains(email.HTML, "prefers-color-scheme: dark") ||
+				strings.Contains(email.HTML, `class="mail-hero mail-hero--cancelled"`) != tc.cancelled {
+				t.Fatal("unexpected email theme or cancellation style")
+			}
 			for _, body := range []string{email.HTML, email.Text} {
 				if !strings.Contains(body, tc.date) || !strings.Contains(body, tc.action) ||
 					!strings.Contains(body, "/?lang="+tc.lang) || strings.Contains(body, b.CalendarURL()) == tc.cancelled {

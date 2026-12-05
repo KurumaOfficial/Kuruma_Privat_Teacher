@@ -50,3 +50,7 @@ go run ./cmd/kuruma
 ## Эксплуатация
 
 [Установка на Debian, Google, Telegram и резервные копии](DEPLOY.md). Исходный код фронтенда находится в `web/`, сервер в `cmd/kuruma` и `internal/`, тесты браузера в `qa/`.
+
+## Шрифт
+
+Гарнитура e-Ukraine создана Дмитрием Растворцевым для Министерства цифровой трансформации Украины. Используются начертания Regular и Bold, преобразованные из OTF в WOFF2. [Официальный источник](https://thedigital.gov.ua/fonts) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

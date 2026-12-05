@@ -1,4 +1,4 @@
-import { CalendarDays, ClipboardCheck, Clock, Laptop, SlidersHorizontal, Tag, UsersRound } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, Clock, Tag } from 'lucide-react';
 import { Brand, LanguagePicker, ThemePicker, useLocale } from './ui';
 import { lessonPrice } from './i18n';
 import { WinterDecor } from './season';
@@ -10,39 +10,26 @@ export function Header() {
   </div></header>;
 }
 
-export function AboutLessons() {
+export function AboutLessons({ winter }: { winter: boolean }) {
   const { t } = useLocale();
-  return <section className="panel lesson-about" aria-labelledby="lesson-about-title">
+  return <section className={'overview lesson-intro' + (winter ? ' has-winter-decor' : '')} aria-labelledby="lesson-intro-title">
+    {winter && <WinterDecor/>}
     <div>
-      <h2 id="lesson-about-title">{t('aboutTitle')}</h2>
+      <h1 id="lesson-intro-title">{t('aboutTitle')}</h1>
       <p>{t('aboutDescription')}</p>
+      <div className="hero-price"><Tag className="price-mark" size={16} aria-hidden="true"/><strong>{lessonPrice}</strong>
+        <span>{t('perLesson')}</span><span className="price-divider" aria-hidden="true"/><span>{t('bothModes')}</span></div>
     </div>
-    <ul className="lesson-facts">
+    <ol className="lesson-facts" role="list">
       {([
-        ['aboutAge', 'aboutAgeDetail', UsersRound],
-        ['aboutIndividual', 'aboutIndividualDetail', SlidersHorizontal],
-        ['aboutLaptop', 'aboutLaptopDetail', Laptop],
-      ] as const).map(([title, detail, Icon]) => <li key={title}>
-        <span className="lesson-fact-icon"><Icon size={18} aria-hidden="true"/></span>
+        ['aboutAge', 'aboutAgeDetail'],
+        ['aboutIndividual', 'aboutIndividualDetail'],
+        ['aboutLaptop', 'aboutLaptopDetail'],
+      ] as const).map(([title, detail], index) => <li key={title}>
+        <span className="lesson-fact-number" aria-hidden="true">{index + 1}</span>
         <div><strong>{t(title)}</strong><p>{t(detail)}</p></div>
       </li>)}
-    </ul>
-  </section>;
-}
-
-export function Overview({ count, winter }: { count?: number; winter: boolean }) {
-  const { t } = useLocale();
-  return <section className={winter ? 'overview has-winter-decor' : 'overview'}>
-    {winter && <WinterDecor/>}
-    <div><div className="eyebrow">{t('hero')}</div><h1>{t('title')}</h1><p>{t('description')}</p>
-      <div className="hero-price"><Tag className="price-mark" size={16} aria-hidden="true"/><strong>{lessonPrice}</strong>
-        <span>{t('perHour')}</span><span className="price-divider" aria-hidden="true"/><span>{t('bothModes')}</span></div>
-    </div>
-    <div className="summary-mini" role="status">
-      <div className="metric"><b>{count ?? '—'}</b><span>{t('availableDays')}</span></div>
-      <div className="vline" aria-hidden="true"/>
-      <div className="metric"><b>60 <small>{t('minutes')}</small></b><span>{t('durationLabel')}</span></div>
-    </div>
+    </ol>
   </section>;
 }
 

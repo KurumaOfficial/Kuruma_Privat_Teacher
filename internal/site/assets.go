@@ -23,9 +23,9 @@ type fileAsset struct {
 	mime, tag, zippedTag string
 }
 type assets struct {
-	home, signIn, console fileAsset
-	logo, favicon         fileAsset
-	public, login, admin  map[string]fileAsset
+	home, signIn, console   fileAsset
+	logo, darkLogo, favicon fileAsset
+	public, login, admin    map[string]fileAsset
 }
 
 func digest(p []byte) string {
@@ -33,7 +33,11 @@ func digest(p []byte) string {
 	return fmt.Sprintf("\"%x\"", sum[:12])
 }
 func newAsset(name string, p []byte) fileAsset {
-	f := fileAsset{raw: p, mime: mime.TypeByExtension(path.Ext(name)), tag: digest(p)}
+	ext := path.Ext(name)
+	f := fileAsset{raw: p, mime: mime.TypeByExtension(ext), tag: digest(p)}
+	if ext == ".woff2" {
+		f.mime = "font/woff2"
+	}
 	if f.mime == "" {
 		f.mime = "application/octet-stream"
 	}
@@ -65,6 +69,8 @@ func loadAssets(contactEmail string) (*assets, error) {
 		}
 		*asset = newAsset(name, data)
 	}
+	darkLogo := bytes.ReplaceAll(result.logo.raw, []byte(`fill="#202737"`), []byte(`fill="#eff3fc"`))
+	result.darkLogo = newAsset("kuruma-logo-dark.svg", darkLogo)
 	for _, site := range []struct {
 		dir    string
 		page   *fileAsset
@@ -156,6 +162,9 @@ func (s *server) adminPage(c fiber.Ctx) error {
 }
 func (s *server) brandLogo(c fiber.Ctx) error {
 	return s.web.logo.send(c, "public, max-age=86400")
+}
+func (s *server) brandLogoDark(c fiber.Ctx) error {
+	return s.web.darkLogo.send(c, "public, max-age=86400")
 }
 func (s *server) favicon(c fiber.Ctx) error {
 	return s.web.favicon.send(c, "public, max-age=86400")

@@ -5,7 +5,7 @@ import { calendarPageDays, lastCalendarOffset, type Day, Heatmap, QuickDays, Slo
 import { monday, osloDate, shift } from './dates';
 import { json, message } from './http';
 import { langText } from './i18n';
-import { AboutLessons, Footer, Header, Overview, Steps } from './landing';
+import { AboutLessons, Footer, Header, Steps } from './landing';
 import { isWinter, WinterPreview, type WinterPreviewMode } from './season';
 import { LanguageProvider, Modal, useLocale } from './ui';
 import './common.css';
@@ -115,9 +115,7 @@ function App() {
     <Header/>
     <main className="wrap page">
       {preview && <WinterPreview current={winterOverride} onChange={setWinterOverride}/>}
-      <Overview winter={winter}
-        count={nearest.days.length ? nearest.days.filter(({ status }) => status === 'free' || status === 'partial').length : undefined}/>
-      <AboutLessons/>
+      <AboutLessons winter={winter}/>
       <div className="main-grid">
         <div className="calendar-stack">
           <QuickDays today={today} days={nearest.days} selected={selectedDate ?? ''} busy={nearest.busy}

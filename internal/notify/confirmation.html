@@ -3,48 +3,63 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
   <title>{{.Subject}}</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .mail-frame { background-color:#131414 !important; }
+      .mail-card { background-color:#1f2020 !important;border-color:#363836 !important; }
+      .mail-hero { background-color:#262c39 !important;background-image:linear-gradient(115deg,#20302a,#222e30 30%,#262c39 68%,#342936) !important; }
+      .mail-hero--cancelled { background-color:#342936 !important;background-image:linear-gradient(115deg,#3a2b2d,#342936 55%,#262c39) !important; }
+      .mail-heading,.mail-link { color:#f2f2ef !important; }
+      .mail-copy { color:#bbbdba !important; }
+      .mail-details { background-color:#282929 !important;border-color:#484b46 !important; }
+      .mail-action,.mail-action a { background-color:#ededeb !important;color:#181918 !important; }
+      .mail-footer { border-color:#363836 !important; }
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background:#f3f5fb;color:#222842;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;">
+<body class="mail-frame" style="margin:0;padding:0;background-color:#f5f5f3;color:#202020;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">{{.Preheader}}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f3f5fb" style="background:#f3f5fb;">
+  <table class="mail-frame" role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f5f5f3" style="background-color:#f5f5f3;">
     <tr>
       <td align="center" style="padding:28px 12px;">
         <!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:560px;background:#ffffff;border:1px solid #e0e5f1;border-radius:22px;">
+        <table class="mail-card" role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:560px;background-color:#ffffff;border:1px solid #e1e2de;border-radius:22px;">
           <tr>
-            <td bgcolor="{{if .Cancelled}}#f5e5ed{{else}}#e1f3ec{{end}}" style="padding:27px 26px 30px;border-radius:21px 21px 0 0;{{if .Cancelled}}background-color:#f5e5ed;background-image:linear-gradient(120deg,#fae4e0 0%,#f2e5f3 58%,#e4e9fb 100%);{{else}}background-color:#e1f3ec;background-image:linear-gradient(120deg,#daf4e8 0%,#e0ecfc 58%,#eedff9 100%);{{end}}">
-              <p style="margin:0 0 24px;color:#26334d;font-size:25px;line-height:1;font-weight:800;letter-spacing:-1px;">kuruma<span style="color:#6258b0;">.</span></p>
-              <p style="margin:0 0 9px;color:#43536d;font-size:12px;line-height:1.4;font-weight:700;letter-spacing:1px;text-transform:uppercase;">{{.Category}}</p>
-              <h1 style="margin:0;color:#1e263e;font-size:32px;line-height:1.15;letter-spacing:-.65px;">{{.Title}}</h1>
+            <td class="mail-hero{{if .Cancelled}} mail-hero--cancelled{{end}}" bgcolor="{{if .Cancelled}}#f4ecf3{{else}}#ebf2ee{{end}}" style="padding:26px 26px 30px;border-radius:21px 21px 0 0;{{if .Cancelled}}background-color:#f4ecf3;background-image:linear-gradient(115deg,#f8eeea,#f2e8f5 55%,#e8eef9);{{else}}background-color:#ebf2ee;background-image:linear-gradient(115deg,#e8f4e5,#e7f3ed 30%,#e8eef9 68%,#f2e8f5);{{end}}">
+              <p class="mail-heading" style="margin:0 0 24px;color:#171717;font-size:23px;line-height:1;font-weight:800;letter-spacing:-.8px;">kuruma.</p>
+              <p class="mail-copy" style="margin:0 0 7px;color:#535550;font-size:13px;line-height:1.45;">{{.Category}}</p>
+              <h1 class="mail-heading" style="margin:0;color:#171717;font-size:33px;line-height:1.15;font-weight:600;letter-spacing:-.8px;">{{.Title}}</h1>
             </td>
           </tr>
           <tr>
             <td style="padding:26px 26px 28px;">
-              <p style="margin:0 0 18px;color:#414e68;font-size:16px;line-height:1.55;">{{.Greeting}}</p>
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f4f6fd" style="background:#f4f6fd;border:1px solid #e1e6f3;border-radius:15px;">
+              <p class="mail-copy" style="margin:0 0 19px;color:#535550;font-size:16px;line-height:1.55;">{{.Greeting}}</p>
+              <table class="mail-details" role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f5f5f3" style="background-color:#f5f5f3;border:1px solid #e1e2de;border-radius:15px;">
                 <tr>
                   <td style="padding:17px 18px 18px;">
-                    <p style="margin:0 0 6px;color:#57637f;font-size:12px;line-height:1.4;font-weight:700;letter-spacing:1px;text-transform:uppercase;">{{.DateLabel}}</p>
-                    <p style="margin:0;color:#222c49;font-size:21px;line-height:1.35;font-weight:700;">{{.DateTime}}</p>
-                    <p style="margin:7px 0 0;color:#505d78;font-size:14px;line-height:1.5;">{{.Details}}</p>
+                    <p class="mail-copy" style="margin:0 0 7px;color:#535550;font-size:13px;line-height:1.4;">{{.DateLabel}}</p>
+                    <p class="mail-heading" style="margin:0;color:#171717;font-size:21px;line-height:1.35;font-weight:700;">{{.DateTime}}</p>
+                    <p class="mail-copy" style="margin:7px 0 0;color:#535550;font-size:14px;line-height:1.5;">{{.Details}}</p>
                   </td>
                 </tr>
               </table>
               <table role="presentation" cellpadding="0" cellspacing="0" style="margin:23px 0 0;">
                 <tr>
-                  <td bgcolor="#292943" style="border-radius:10px;mso-padding-alt:13px 18px;">
-                    <a href="{{.ActionURL}}" style="display:inline-block;padding:13px 18px;color:#ffffff;background:#292943;border-radius:10px;font-size:15px;line-height:1.4;font-weight:700;text-decoration:none;mso-padding-alt:0;">{{.ActionLabel}}</a>
+                  <td class="mail-action" bgcolor="#1b1c1b" style="border-radius:24px;mso-padding-alt:13px 20px;">
+                    <a href="{{.ActionURL}}" style="display:inline-block;padding:13px 20px;color:#ffffff;background-color:#1b1c1b;border-radius:24px;font-size:15px;line-height:1.4;font-weight:700;text-decoration:none;mso-padding-alt:0;">{{.ActionLabel}}</a>
                   </td>
                 </tr>
               </table>
               {{if not .Cancelled}}<p style="margin:19px 0 0;font-size:14px;line-height:1.5;">
-                <a href="{{.ScheduleURL}}" style="color:#53479b;font-weight:700;text-decoration:underline;">{{.ScheduleLabel}}</a>
+                <a class="mail-link" href="{{.ScheduleURL}}" style="color:#171717;font-weight:700;text-decoration:underline;">{{.ScheduleLabel}}</a>
               </p>{{end}}
             </td>
           </tr>
           <tr>
-            <td style="padding:17px 26px 21px;border-top:1px solid #e8ebf5;color:#5e6982;font-size:13px;line-height:1.5;">KURUMA Tutor · {{.Footer}}</td>
+            <td class="mail-copy mail-footer" style="padding:16px 26px 20px;border-top:1px solid #e1e2de;color:#535550;font-size:13px;line-height:1.5;">KURUMA Tutor · {{.Footer}}</td>
           </tr>
         </table>
         <!--[if mso]></td></tr></table><![endif]-->

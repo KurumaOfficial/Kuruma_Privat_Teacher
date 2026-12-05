@@ -48,28 +48,48 @@ func TestOutboxSendsCancellationAndSuppressesStaleConfirmation(t *testing.T) {
 
 func TestTelegramAlertIncludesBookingDetails(t *testing.T) {
 	b := emailBooking()
-	b.Name, b.Lang = "Ученица QA", "uk"
+	b.Name, b.Lang = "Ученица <QA> & семья", "uk"
 	b.StartAt = time.Date(2027, 7, 8, 14, 0, 0, 0, time.UTC)
 	b.EndAt = b.StartAt.Add(time.Hour)
-	telegram := NewTelegram("fake-test-token", "1234")
-	telegram.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
-		var body map[string]string
-		if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
-			t.Fatal(err)
-		}
-		for _, expected := range []string{"Запись отменена", b.Name, "08.07.2027, 16:00–17:00", "Очно", "Украинский", "https://ivankhm.com/admin"} {
-			if !strings.Contains(body["text"], expected) {
-				t.Fatalf("alert missing %q", expected)
+	for _, tc := range []struct{ kind, heading string }{
+		{"telegram_booking", "🟢 <b>Новая запись</b>"},
+		{"telegram_cancellation", "🟠 <b>Запись отменена</b>"},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			telegram := NewTelegram("fake-test-token", "1234")
+			telegram.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				var body struct {
+					ChatID    string          `json:"chat_id"`
+					Text      string          `json:"text"`
+					ParseMode string          `json:"parse_mode"`
+					Preview   map[string]bool `json:"link_preview_options"`
+				}
+				if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+					t.Fatal(err)
+				}
+				for _, expected := range []string{
+					tc.heading, "<b>08.07.2027, 16:00–17:00</b>", "Ученица &lt;QA&gt; &amp; семья",
+					"Очно", "Украинский", "<code>appointment-</code>", `href="https://ivankhm.com/admin"`,
+				} {
+					if !strings.Contains(body.Text, expected) {
+						t.Fatalf("alert missing %q", expected)
+					}
+				}
+				if body.ChatID != telegram.ChatID || body.ParseMode != "HTML" || !body.Preview["is_disabled"] {
+					t.Fatal("unexpected Telegram recipient or formatting options")
+				}
+				for _, private := range []string{b.Phone, b.Email, b.Name} {
+					if strings.Contains(body.Text, private) {
+						t.Fatal("Telegram alert contains private contact fields or unescaped markup")
+					}
+				}
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"ok":true}`))}, nil
+			})
+			sender := Delivery{Telegram: telegram, BaseURL: "https://ivankhm.com"}
+			if err := sender.Send(context.Background(), NewEvent(b.ID, tc.kind, true, time.Now()), b); err != nil {
+				t.Fatal(err)
 			}
-		}
-		if body["chat_id"] != telegram.ChatID || strings.Contains(body["text"], b.Phone) || strings.Contains(body["text"], b.Email) {
-			t.Fatal("unexpected Telegram recipient or contact fields")
-		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"ok":true}`))}, nil
-	})
-	sender := Delivery{Telegram: telegram, BaseURL: "https://ivankhm.com"}
-	if err := sender.Send(context.Background(), NewEvent(b.ID, "telegram_cancellation", true, time.Now()), b); err != nil {
-		t.Fatal(err)
+		})
 	}
 }
 

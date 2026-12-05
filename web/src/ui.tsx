@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Moon, Sun } from 'lucide-react';
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { Check, ChevronDown, Monitor, Moon, Sun } from 'lucide-react';
 import { langText, readLang, setDocumentLang, type Lang, type TextKey } from './i18n';
-import { getTheme, setTheme, subscribeTheme, themeOptions, type ThemePreference } from './theme';
+import { getBrandLogo, getTheme, setTheme, subscribeTheme, themeOptions } from './theme';
 
 const Locale = createContext<{ lang: Lang; change: (lang: Lang) => void }>({ lang: 'uk', change: () => undefined });
 export function LanguageProvider({ children }: { children: ReactNode }) {
@@ -16,8 +16,9 @@ export function useLocale() {
 
 export function Brand() {
   const { t } = useLocale();
+  const logo = useSyncExternalStore(subscribeTheme, getBrandLogo);
   return <a href="/" className="brand" aria-label="KURUMA Tutor">
-    <img className="brand-logo" src="/brand/kuruma-logo.svg" width="435" height="112" alt=""/>
+    <img className="brand-logo" src={logo} width="435" height="112" alt=""/>
     <span className="brand-sub">{t('brand')}</span>
   </a>;
 }
@@ -31,17 +32,88 @@ export function LanguagePicker() {
   </div>;
 }
 
+const themeItems = {
+  auto: { label: 'themeAuto', Icon: Monitor },
+  light: { label: 'themeLight', Icon: Sun },
+  dark: { label: 'themeDark', Icon: Moon },
+} as const;
+
 export function ThemePicker() {
   const { t } = useLocale();
   const theme = useSyncExternalStore(subscribeTheme, getTheme);
-  const options = { auto: 'themeAuto', light: 'themeLight', dark: 'themeDark' } as const;
-  return <label className="theme-picker" title={t('theme')}>
-    <Sun size={17} className="theme-sun" aria-hidden="true"/>
-    <Moon size={17} className="theme-moon" aria-hidden="true"/>
-    <select aria-label={t('theme')} value={theme} onChange={(e) => setTheme(e.target.value as ThemePreference)}>
-      {themeOptions.map((option) => <option key={option} value={option}>{t(options[option])}</option>)}
-    </select>
-  </label>;
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const firstFocus = useRef(0);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelectorAll('button')[firstFocus.current]?.focus({ preventScroll: true });
+    function dismiss(event: PointerEvent) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [open]);
+
+  function show(index: number) {
+    firstFocus.current = index;
+    setOpen(true);
+  }
+  function close() {
+    trigger.current?.focus({ preventScroll: true });
+    setOpen(false);
+  }
+  function handleMenuKeys(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      if (event.key === 'Escape') event.preventDefault();
+      close();
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const items = Array.from(event.currentTarget.querySelectorAll('button'));
+    const index = items.findIndex((item) => item === document.activeElement);
+    const next = {
+      ArrowDown: (index + 1) % items.length,
+      ArrowUp: (index + items.length - 1) % items.length,
+      Home: 0,
+      End: items.length - 1,
+    };
+    items[next[event.key as keyof typeof next]]?.focus({ preventScroll: true });
+  }
+
+  return <div className="theme-picker" ref={root} onBlur={(event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+  }}>
+    <button type="button" className="theme-trigger" ref={trigger} id={menuId + '-trigger'}
+      title={t('theme')} aria-label={t('theme')} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+      onClick={() => open ? close() : show(themeOptions.indexOf(theme))} onKeyDown={(event) => {
+        if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+          event.preventDefault();
+          show(event.key === 'ArrowDown' ? 0 : themeOptions.length - 1);
+        }
+      }}>
+      <span className="theme-trigger-icon" aria-hidden="true">
+        <Sun size={16} className="theme-sun"/>
+        <Moon size={16} className="theme-moon"/>
+      </span>
+      <ChevronDown size={12} className="theme-chevron" aria-hidden="true"/>
+    </button>
+    {open && <div id={menuId} className="theme-menu" role="menu" aria-labelledby={menuId + '-trigger'} ref={menu} onKeyDown={handleMenuKeys}>
+      {themeOptions.map((option) => {
+        const { label, Icon } = themeItems[option];
+        return <button key={option} type="button" role="menuitemradio" aria-checked={theme === option} tabIndex={-1}
+          className="theme-option" onClick={() => { setTheme(option); close(); }}>
+          <Icon size={17} aria-hidden="true"/>
+          {t(label)}
+          {theme === option && <Check className="theme-check" size={16} aria-hidden="true"/>}
+        </button>;
+      })}
+    </div>}
+  </div>;
 }
 
 export function Modal({ children, busy = false, onClose, sheet = false, labelledBy = 'dlg-title', restoreId }: {

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"log/slog"
 	"net"
@@ -62,31 +63,50 @@ func (d Delivery) Send(ctx context.Context, event domain.Event, b domain.Booking
 		}
 		return d.SMTP.send(ctx, b.Email, email)
 	case "telegram_booking", "telegram_cancellation":
-		title := "Новая запись"
-		if event.Kind == "telegram_cancellation" {
-			title = "Запись отменена"
-		}
-		mode := "Не указан"
-		switch b.Mode {
-		case "online":
-			mode = "Онлайн"
-		case "inperson":
-			mode = "Очно"
-		}
-		lang := "Не указан"
-		switch b.Lang {
-		case "uk":
-			lang = "Украинский"
-		case "ru":
-			lang = "Русский"
-		}
-		start, end := b.StartAt.In(domain.Oslo), b.EndAt.In(domain.Oslo)
-		msg := fmt.Sprintf("%s · KURUMA Tutor\n\nУченик: %s\nЗанятие: %s, %s–%s (Europe/Oslo)\nФормат: %s\nЯзык заявки: %s\nЗапись: %.12s\n\n%s/admin",
-			title, b.Name, start.Format("02.01.2006"), start.Format("15:04"), end.Format("15:04"), mode, lang, b.ID, d.BaseURL)
-		return d.Telegram.call(ctx, "sendMessage", map[string]string{"chat_id": d.Telegram.ChatID, "text": msg}, nil)
+		return d.Telegram.call(ctx, "sendMessage", map[string]any{
+			"chat_id":              d.Telegram.ChatID,
+			"text":                 telegramBookingText(b, d.BaseURL, event.Kind == "telegram_cancellation"),
+			"parse_mode":           "HTML",
+			"link_preview_options": map[string]bool{"is_disabled": true},
+		}, nil)
 	default:
 		return errors.New("unknown event")
 	}
+}
+
+func telegramBookingText(b domain.Booking, baseURL string, cancelled bool) string {
+	marker, title := "🟢", "Новая запись"
+	if cancelled {
+		marker, title = "🟠", "Запись отменена"
+	}
+	mode := "Не указан"
+	switch b.Mode {
+	case "online":
+		mode = "Онлайн"
+	case "inperson":
+		mode = "Очно"
+	}
+	lang := "Не указан"
+	switch b.Lang {
+	case "uk":
+		lang = "Украинский"
+	case "ru":
+		lang = "Русский"
+	}
+	start, end := b.StartAt.In(domain.Oslo), b.EndAt.In(domain.Oslo)
+	return fmt.Sprintf(`%s <b>%s</b>
+<i>KURUMA Tutor</i>
+
+<b>%s, %s–%s</b> · Europe/Oslo
+
+<b>Ученик</b>  %s
+<b>Формат</b>  %s
+<b>Язык заявки</b>  %s
+<b>Номер записи</b>  <code>%s</code>
+
+<a href="%s/admin">Открыть кабинет ›</a>`,
+		marker, title, start.Format("02.01.2006"), start.Format("15:04"), end.Format("15:04"),
+		html.EscapeString(b.Name), mode, lang, html.EscapeString(fmt.Sprintf("%.12s", b.ID)), html.EscapeString(baseURL))
 }
 
 func (t Telegram) call(ctx context.Context, method string, input, output any) error {

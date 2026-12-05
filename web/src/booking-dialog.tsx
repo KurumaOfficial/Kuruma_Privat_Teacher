@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { CalendarPlus, Check, ChevronDown, Copy, MapPin, MessageCircle, Send, Video, X } from 'lucide-react';
+import { CalendarPlus, Check, Copy, MapPin, MessageCircle, Send, Video, X } from 'lucide-react';
 import { labelDate } from './dates';
 import { APIError, json, message } from './http';
 import { lessonPrice, type Lang } from './i18n';
@@ -131,9 +131,18 @@ export function BookingDialog({ slot, onClose, onRefresh, attempt, restoreId }: 
     </div> : <>
       <div className="dlg-head"><div><div className="eyebrow">{t('confirmation')}</div><h2 id="dlg-title">{t('bookingTitle')}</h2><p>{t('bookingDesc')}</p></div>{closeButton}</div>
       <div className="dlg-body">
-        <div className="ticket"><span>{displayDate}</span><strong>{t('durationValue')}</strong></div>
-        <div className="price-summary"><span>{t('priceLabel')}</span><strong>{lessonPrice}</strong></div>
         <form onSubmit={submit}>
+          <div className="field"><label htmlFor="student-name">{t('name')}</label>
+            <input ref={name} className="field-input" id="student-name" autoComplete="name" maxLength={160} required disabled={busy}
+              value={form.name} onChange={(event) => update('name', event.target.value)} placeholder={t('namePlaceholder')}/></div>
+          <div className="field"><label htmlFor="student-phone">{t('phone')}</label>
+            <input ref={phone} className="field-input" id="student-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={32} required disabled={busy}
+              value={form.phone} onChange={(event) => update('phone', event.target.value)} placeholder="+47"/></div>
+          <div className="field"><label htmlFor="student-email">{t('email')}</label>
+            <input className="field-input" id="student-email" type="email" autoComplete="email" maxLength={180}
+              aria-describedby="student-email-hint" value={form.email} onChange={(event) => update('email', event.target.value)} disabled={busy}/>
+            <p id="student-email-hint" className="field-hint">{t('emailHelp')}</p>
+          </div>
           <fieldset className="lesson-mode" disabled={busy}><legend>{t('format')}</legend>
             <div className="mode-grid">
               {(['online', 'inperson'] as const).map((mode) => <label key={mode} className="mode-option">
@@ -154,19 +163,11 @@ export function BookingDialog({ slot, onClose, onRefresh, attempt, restoreId }: 
             <iframe title={t('mapTitle')} src={mapEmbed} loading="lazy" referrerPolicy="no-referrer"/>
             <p className="map-caption">{t('mapCaption')}</p>
           </div>}
-          <div className="field"><label htmlFor="student-name">{t('name')}</label>
-            <input ref={name} className="field-input" id="student-name" autoComplete="name" maxLength={160} required disabled={busy}
-              value={form.name} onChange={(event) => update('name', event.target.value)} placeholder={t('namePlaceholder')}/></div>
-          <div className="field"><label htmlFor="student-phone">{t('phone')}</label>
-            <input ref={phone} className="field-input" id="student-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={32} required disabled={busy}
-              value={form.phone} onChange={(event) => update('phone', event.target.value)} placeholder="+47"/></div>
           <div className="field"><label htmlFor="student-note">{t('note')}</label>
             <textarea className="field-input" id="student-note" maxLength={1200} disabled={busy}
               value={form.note} onChange={(event) => update('note', event.target.value)} placeholder={t('notePlaceholder')}/></div>
-          <details className="extra-fields"><summary><ChevronDown size={17} aria-hidden="true"/>{t('email')}</summary>
-            <div className="field"><label htmlFor="student-email">Email</label>
-              <input className="field-input" id="student-email" type="email" autoComplete="email" maxLength={180}
-                value={form.email} onChange={(event) => update('email', event.target.value)} disabled={busy}/></div></details>
+          <div className="ticket"><span>{displayDate}</span><strong>{t('durationValue')}</strong></div>
+          <div className="price-summary"><span>{t('priceLabel')}</span><strong>{lessonPrice}</strong></div>
           {validation && <Feedback error>{t(validation)}</Feedback>}
           {problem !== undefined && <Feedback error>{message(problem, lang)}</Feedback>}
           {conflict ? <button type="button" className="btn full" onClick={onClose}>{t('back')}</button>

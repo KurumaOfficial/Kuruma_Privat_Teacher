@@ -19,19 +19,19 @@ export function QuickDays({ today, days, selected, busy, error, expanded, onSele
   const { lang, t } = useLocale();
   const end = shift(today, 44);
   const upcoming = days.filter(({ date }) => date >= today && date <= end)
-    .map(({ date, slots }) => ({ date, times: slots.filter(({ available }) => available).map(({ time }) => time) }))
+    .map(({ date, status, slots }) => ({ date, status, times: slots.filter(({ available }) => available).map(({ time }) => time) }))
     .filter(({ times }) => times.length).slice(0, 6);
 
   return <section className="panel quick-panel" aria-labelledby="quick-title" id="book">
     <div className="quick-head">
       <span className="quick-symbol"><CalendarDays size={22} aria-hidden="true"/></span>
-      <div><h2 id="quick-title">{t('nearestDays')}</h2><p>{t('nearestHint')}</p></div>
+      <div><h2 id="quick-title">{t('nearestDays')}</h2><p>{t('title')}</p></div>
     </div>
     <div className="quick-body">
       {error && <div className="cal-error"><Feedback error>{error}</Feedback><button className="btn" type="button" onClick={onRetry}>{t('retry')}</button></div>}
       {upcoming.length ? <div className="quick-grid" aria-busy={busy}>
-        {upcoming.map(({ date, times }) => <button type="button" key={date} id={'quick-date-' + date}
-          className="quick-day" aria-pressed={selected === date} onClick={() => onSelect(date, times[0]!)}>
+        {upcoming.map(({ date, status, times }) => <button type="button" key={date} id={'quick-date-' + date}
+          className="quick-day" data-status={status} aria-pressed={selected === date} onClick={() => onSelect(date, times[0]!)}>
           <strong>{labelDate(date, 'short', lang)}</strong>
           <span className="quick-weekday">{dayNames[lang][weekday(date)]}</span>
           <span className="quick-times">{times.map((time) => <span className="quick-time" key={time}>{time}</span>)}</span>

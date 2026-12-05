@@ -24,11 +24,11 @@
   position: absolute;
   inset: -23px 0 auto;
   height: 52px;
-  border-bottom: 1px solid #53726487;
+  border-bottom: 1px solid var(--line2);
   border-radius: 0 0 50% 50%;
 }
 .winter-light {
-  --bulb: #eac878;
+  --bulb: #d5bf89;
   position: relative;
   margin-top: 29px;
   width: 6px;
@@ -44,14 +44,13 @@
   height: 2px;
   inset: -2px 1px auto;
   border-radius: 1px 1px 0 0;
-  background: #6d847a;
+  background: var(--active-line);
 }
 .winter-light:first-child, .winter-light:last-child { margin-top: 13px; }
 .winter-light:nth-child(2), .winter-light:nth-last-child(2) { margin-top: 21px; }
 .winter-light:nth-child(3), .winter-light:nth-last-child(3) { margin-top: 26px; }
-.winter-light:nth-child(3n + 2) { --bulb: #9acdc0; }
-.winter-light:nth-child(3n + 3) { --bulb: #d5b6e4; }
-.winter-flake, .winter-flake-small { position: absolute; color: #5b7c9d; opacity: .42; transform: rotate(-12deg); }
+[data-theme="dark"] .winter-light { --bulb:#decba1; }
+.winter-flake, .winter-flake-small { position: absolute; color:var(--muted);opacity:.42;transform:rotate(-12deg); }
 .winter-flake { right: 25px; bottom: 15px; }
 .winter-flake-small { right: 61px; bottom: 39px; }
 .season-preview {
@@ -73,6 +72,7 @@
   border: 1px solid var(--line2);
   border-radius: 9px;
 }
+@media (max-width:380px) { .season-preview select { min-width:174px; } }
 @media (max-width: 620px) {
   .winter-garland { right: 6px; width: min(56%, 198px); opacity: .65; }
   .winter-light { width: 5px; height: 7px; }
