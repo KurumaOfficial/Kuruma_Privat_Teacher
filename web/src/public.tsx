@@ -112,7 +112,7 @@ function App() {
   }
   const slots = { day, date: selectedDate, today, last, busy, selectedTime: time, onShiftDate: shiftDate, onSelect: setTime, onBook: openBooking };
   return <>
-    <Header/>
+    <Header winter={winter}/>
     <main className="wrap page">
       {preview && <WinterPreview current={winterOverride} onChange={setWinterOverride}/>}
       <AboutLessons winter={winter}/>

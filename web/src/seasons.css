@@ -1,3 +1,22 @@
+.brand-winter-hat {
+  position:absolute;inset-block-start:-11px;inset-inline-start:-3px;
+  width:32px;height:24px;z-index:1;pointer-events:none;
+  transform:rotate(-14deg);transform-origin:50% 80%;filter:drop-shadow(0 1px 1px #30221f40);
+}
+.brand-winter-hat::before {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(135deg,#f26358 8%,#cf3635 56%,#982224);
+  clip-path:path("M 3 18 C 5 12 7 6 12 3 C 16 0 21 1 25 4 C 28 6 29 9 28 12 L 24 13 C 23 10 21 8 18 8 C 21 11 22 15 23 18 Z");
+}
+.brand-winter-hat::after,.brand-winter-hat span {
+  position:absolute;background:linear-gradient(150deg,#fffdf6,#e5e0d8);
+}
+.brand-winter-hat::after {
+  content:"";inset:15px auto auto 2px;width:22px;height:7px;border-radius:6px;
+}
+.brand-winter-hat span {
+  inset:9px auto auto 24px;width:8px;height:8px;border-radius:50%;
+}
 .overview.has-winter-decor {
   position: relative;
   isolation: isolate;
@@ -75,6 +94,7 @@
 }
 @media (max-width:380px) { .season-preview select { min-width:174px; } }
 @media (max-width: 620px) {
+  .brand-winter-hat { inset-block-start:-10px;transform:rotate(-14deg) scale(.88); }
   .winter-garland { right: 6px; width: min(56%, 198px); opacity: .65; }
   .winter-light { width: 5px; height: 7px; }
   .winter-light::before { width: 3px; }

@@ -3,9 +3,9 @@ import { Brand, LanguagePicker, ThemePicker, useLocale } from './ui';
 import { lessonPrice } from './i18n';
 import { WinterDecor } from './season';
 
-export function Header() {
+export function Header({ winter }: { winter: boolean }) {
   return <header className="top"><div className="wrap top-inner">
-    <Brand/>
+    <Brand winter={winter}/>
     <div className="top-tools"><ThemePicker/><LanguagePicker/></div>
   </div></header>;
 }

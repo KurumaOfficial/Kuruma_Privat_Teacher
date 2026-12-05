@@ -328,21 +328,30 @@ test('winter preview adds decoration without recoloring cards', async ({ page })
   await page.goto('/');
   const picker = page.getByLabel('Тест оформлення');
   const decoration = page.locator('.winter-decor');
+  const hat = page.getByRole('banner').locator('.brand-winter-hat');
   const card = page.locator('.quick-day').first();
   const color = () => card.evaluate((element) => getComputedStyle(element).backgroundColor);
   await expect(picker).toBeVisible();
   await expect(decoration).toHaveCount(0);
+  await expect(hat).toHaveCount(0);
   const original = await color();
   await picker.selectOption('winter');
   await expect(decoration).toHaveCount(1);
+  await expect(hat).toBeVisible();
   const bulbs = decoration.locator('.winter-light');
   await expect(bulbs).toHaveCount(9);
   expect(await bulbs.evaluateAll((items) =>
     items.slice(0, 3).map((item) => getComputedStyle(item).backgroundColor)
   )).toEqual(['rgb(234, 200, 120)', 'rgb(154, 205, 192)', 'rgb(213, 182, 228)']);
   expect(await color()).toBe(original);
+  await page.setViewportSize({ width:320,height:740 });
+  const hatBounds = (await hat.boundingBox())!;
+  expect(hatBounds.x).toBeGreaterThanOrEqual(0);
+  expect(hatBounds.y).toBeGreaterThanOrEqual(0);
+  expect(hatBounds.x + hatBounds.width).toBeLessThan(320);
   await picker.selectOption('off');
   await expect(decoration).toHaveCount(0);
+  await expect(hat).toHaveCount(0);
   await picker.selectOption('auto');
   await expect(decoration).toHaveCount(0);
 });
@@ -364,6 +373,7 @@ test('winter decoration follows December through February in Oslo', async ({ pag
     await page.goto('/');
     await availability;
     await expect(page.locator('.winter-decor')).toHaveCount(visible ? 1 : 0);
+    await expect(page.getByRole('banner').locator('.brand-winter-hat')).toHaveCount(visible ? 1 : 0);
     await expect(page.getByLabel('Тест оформлення')).toHaveCount(0);
   }
 });
@@ -377,6 +387,10 @@ test('calendar labels align with the grid at a month boundary', async ({ page })
   await page.getByRole('button', { name: 'Показати календар на 6 місяців' }).click();
   const calendar = page.locator('.heatmap-layout');
   await expect(calendar.locator('.month-row span').first()).toHaveText('груд');
+  await expect(calendar.locator('[data-date="2026-11-30"]')).toHaveText('30');
+  const december = calendar.locator('[data-date="2026-12-01"]');
+  await expect(december).toHaveText('1');
+  await expect(december).toHaveAttribute('aria-label', /1 грудня 2026/);
   await page.evaluate(() => document.fonts.ready);
 
   for (const width of [1440, 390]) {
@@ -398,11 +412,16 @@ test('calendar labels align with the grid at a month boundary', async ({ page })
         offsets,
         monthGaps: labelBounds.slice(1).map((bounds, i) => bounds.left - labelBounds[i]!.right),
         widths: ['.month-row', '.heatmap'].map((selector) => element.querySelector(selector)!.getBoundingClientRect().width),
+        cell: cells[0]!.getBoundingClientRect().width,
       };
     });
     expect(Math.max(...layout.offsets)).toBeLessThan(1);
     expect(Math.min(...layout.monthGaps)).toBeGreaterThan(4);
     expect(layout.widths[0]).toBe(layout.widths[1]);
+    expect(layout.cell).toBeGreaterThanOrEqual(20);
+    const spill = await page.locator('.calendar-wrap').evaluate((element) => element.scrollWidth - element.clientWidth);
+    if (width === 1440) expect(spill).toBeLessThanOrEqual(1);
+    else expect(spill).toBeGreaterThan(0);
   }
   const weekdayAxis = calendar.locator('.days-axis');
   const initialLeft = (await weekdayAxis.boundingBox())!.x;

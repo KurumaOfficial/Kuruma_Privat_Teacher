@@ -1,4 +1,4 @@
-import { useMemo, useRef, type KeyboardEvent } from 'react';
+import { useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
 import { dayNames, labelDate, shift, weekday } from './dates';
 import { lessonPrice, type TextKey } from './i18n';
@@ -89,7 +89,7 @@ export function Heatmap({ start, today, days, offset, selected, busy, error, onO
     <div className="p-body">
       {error && <div className="cal-error"><Feedback error>{error}</Feedback><button type="button" className="btn" onClick={onRetry}>{t('retry')}</button></div>}
       <div className="calendar-wrap">
-        <div className="heatmap-layout">
+        <div className="heatmap-layout" style={{ '--heatmap-weeks': calendarWeeks } as CSSProperties}>
           <div className="month-row" aria-hidden="true">
             {months.map(({ date, column, weeks }) => <span key={date} className={weeks === 1 ? 'short-month' : undefined}
               style={{ gridColumn: `${column} / span ${weeks}` }}>{labelDate(date, 'month', lang).replace('.', '')}</span>)}
@@ -105,7 +105,9 @@ export function Heatmap({ start, today, days, offset, selected, busy, error, onO
               return <button key={date} id={'date-' + date} data-date={date} type="button" className={'cell ' + status + (active ? ' active' : '')}
                 ref={(button) => { if (button) buttons.current.set(date, button); else buttons.current.delete(date); }}
                 aria-label={label} title={label} aria-pressed={active} tabIndex={date === (selected || firstAllowed) ? 0 : -1}
-                disabled={!day || date < today || date > lastAllowed} onKeyDown={(event) => navigate(event, date)} onClick={() => onSelect(date)}/>;
+                disabled={!day || date < today || date > lastAllowed} onKeyDown={(event) => navigate(event, date)} onClick={() => onSelect(date)}>
+                {Number(date.slice(-2))}
+              </button>;
             })}
           </div>
         </div>
