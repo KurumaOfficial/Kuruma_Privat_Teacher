@@ -364,7 +364,7 @@
 .telegram-help-panel {
   --help-panel-bottom:calc(var(--help-bottom) + var(--help-size) + 10px);
   bottom:var(--help-panel-bottom);margin:0;
-  width:min(19.25rem,calc(100vw - var(--help-right) - var(--help-margin) - env(safe-area-inset-left,0px)));
+  width:min(19.25rem,calc(100% - var(--help-right) - var(--help-margin) - env(safe-area-inset-left,0px)));
   max-height:calc(100dvh - var(--help-panel-bottom) - var(--help-margin));
   overflow:auto;overscroll-behavior:contain;padding:16px;border:1px solid var(--line2);border-radius:18px;
   color:var(--ink);background:var(--calendar-trim) top / 100% 2px no-repeat,var(--surface);
