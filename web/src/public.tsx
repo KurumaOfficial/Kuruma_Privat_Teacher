@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { type Attempt, BookingDialog, type DayTime } from './booking-dialog';
 import { calendarPageDays, lastCalendarOffset, type Day, Heatmap, QuickDays, Slots } from './calendar';
+import { ContactBubble } from './contacts';
 import { monday, osloDate, shift } from './dates';
 import { json, message } from './http';
 import { langText } from './i18n';
@@ -133,6 +134,7 @@ function App() {
       <Steps/>
     </main>
     <Footer today={today}/>
+    {!sheet && !booking && <ContactBubble/>}
     {compact && sheet && <Modal sheet labelledBy="time-title" restoreId={selection?.focusId} onClose={() => setSheet(false)}>
       <Slots {...slots} onClose={() => setSheet(false)}/>
     </Modal>}

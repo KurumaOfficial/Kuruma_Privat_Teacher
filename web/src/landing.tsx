@@ -50,7 +50,7 @@ export function Steps() {
 export function Footer({ today }: { today: string }) {
   const { t } = useLocale();
   const email = document.querySelector<HTMLMetaElement>('meta[name="contact-email"]')?.content;
-  return <footer className="wrap footer">
+  return <footer className="wrap footer public-footer">
     <div><b>kuruma.</b> / tutor · {today.slice(0, 4)}</div>
     {email && <a className="footer-link" href={'mailto:' + email}>{t('contacts')}</a>}
     <div>Europe/Oslo · UTC+1 / UTC+2</div>

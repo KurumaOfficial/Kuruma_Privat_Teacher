@@ -408,6 +408,50 @@ test('lesson cards load artwork and show the matching contact or map panel', asy
   await expect(page.getByText('250 kr')).toHaveCount(2);
 });
 
+test('Telegram bubble opens the private chat link and stays clear of booking dialogs', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?lang=ru');
+  const trigger = page.getByRole('button', { name: 'Есть вопрос?' });
+  const panel = page.getByRole('region', { name: 'Есть вопрос?' });
+  const link = panel.getByRole('link', { name: /Написать в Telegram.*@Kuruma31/ });
+  await expect(trigger).toBeVisible();
+  await expect(panel).toBeHidden();
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await context.route('https://t.me/Kuruma31', (route) => route.fulfill({ body: 'Telegram destination' }));
+  await trigger.click();
+  const target = context.waitForEvent('page');
+  await link.click();
+  const telegram = await target;
+  await expect(telegram).toHaveURL('https://t.me/Kuruma31');
+  await telegram.close();
+  await panel.getByRole('button', { name: 'Закрыть' }).click();
+  await expect(panel).toBeHidden();
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await trigger.click();
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await page.getByRole('heading', { name: 'Уроки программирования с нуля' }).click();
+  await expect(panel).toBeHidden();
+  await page.locator('#quick-date-2027-03-26').click();
+  await expect(page.locator('.time-sheet')).toBeVisible();
+  await expect(trigger).toHaveCount(0);
+  await page.getByRole('button', { name: 'Записаться · 16:00' }).click();
+  await expect(page.getByRole('dialog', { name: 'Новая запись' })).toBeVisible();
+  await expect(trigger).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeVisible();
+});
+
 test('winter preview adds decoration without recoloring cards', async ({ page }) => {
   await page.goto('/');
   const picker = page.getByLabel('Тест оформлення');

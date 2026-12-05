@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { CalendarPlus, Check, Copy, MapPin, MessageCircle, Send, Video, X } from 'lucide-react';
+import { telegramHandle, telegramURL } from './contacts';
 import { labelDate } from './dates';
 import { APIError, json, message } from './http';
 import { lessonPrice, type Lang } from './i18n';
@@ -16,7 +17,6 @@ type Draft = DayTime & { name: string; phone: string; mode: Mode; email: string;
 export type Attempt = { key: string; data: Draft };
 const mapURL = 'https://maps.app.goo.gl/Uo837bdpJbj539wZ8';
 const mapEmbed = 'https://www.google.com/maps?q=59.981369%2C12.120114&z=15&output=embed';
-const telegramHandle = '@Kuruma31';
 const discordName = 'Kuruma_official';
 const modeArt = {
   online: new URL('./media/tutoring-online.webp', import.meta.url).href,
@@ -39,7 +39,7 @@ function OnlineContacts() {
   return <section className="online-contacts" aria-labelledby="online-contacts-title">
     <h3 id="online-contacts-title">{t('onlineContacts')}</h3>
     <div className="online-contact-list">
-      <a className="online-contact contact-telegram" href="https://t.me/Kuruma31" target="_blank" rel="noopener noreferrer">
+      <a className="online-contact contact-telegram" href={telegramURL} target="_blank" rel="noopener noreferrer">
         <span className="contact-icon"><Send size={17} aria-hidden="true"/></span>
         <span className="contact-text"><strong>Telegram</strong><span>{telegramHandle}</span></span>
       </a>

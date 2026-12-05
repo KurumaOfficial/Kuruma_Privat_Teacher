@@ -346,3 +346,37 @@
   .lesson-intro .price-divider { display:none; }
   .brand-sub { font-size:.5625rem; }
 }
+
+:root {
+  --help-size:52px;
+  --help-margin:clamp(12px,2.5vw,24px);
+  --help-right:calc(var(--help-margin) + env(safe-area-inset-right,0px));
+  --help-bottom:calc(var(--help-margin) + env(safe-area-inset-bottom,0px));
+}
+.public-footer { padding-block-end:calc(var(--help-bottom) + var(--help-size) + 12px); }
+.telegram-help-trigger,.telegram-help-panel {
+  position:fixed;inset:auto var(--help-right) var(--help-bottom) auto;
+}
+.telegram-help-trigger {
+  z-index:20;height:var(--help-size);border-radius:999px;padding-inline:16px;
+  box-shadow:0 5px 20px #0003;
+}
+.telegram-help-panel {
+  --help-panel-bottom:calc(var(--help-bottom) + var(--help-size) + 10px);
+  bottom:var(--help-panel-bottom);margin:0;
+  width:min(19.25rem,calc(100vw - var(--help-right) - var(--help-margin) - env(safe-area-inset-left,0px)));
+  max-height:calc(100dvh - var(--help-panel-bottom) - var(--help-margin));
+  overflow:auto;overscroll-behavior:contain;padding:16px;border:1px solid var(--line2);border-radius:18px;
+  color:var(--ink);background:var(--calendar-trim) top / 100% 2px no-repeat,var(--surface);
+  box-shadow:0 10px 36px #0003;
+}
+.telegram-help-panel h2 { margin:2px 34px 6px 0;font-size:1rem;line-height:1.35; }
+.telegram-help-panel p { margin:0 0 13px;color:var(--body);font-size:.8125rem;line-height:1.55; }
+.telegram-help-close { position:absolute;inset:10px 10px auto auto;width:40px;height:40px; }
+.telegram-help-link { display:flex;justify-content:flex-start;min-height:48px;white-space:normal;text-align:start; }
+.telegram-help-link svg { flex:none; }
+.telegram-help-link small { display:block;opacity:.8; }
+@media (max-width:620px) {
+  .telegram-help-trigger { width:var(--help-size);padding:0; }
+  .telegram-help-trigger span { display:none; }
+}
