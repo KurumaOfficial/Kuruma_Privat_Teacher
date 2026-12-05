@@ -27,18 +27,25 @@ func TestWorkerWakesAtReminderTime(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sender := &testSender{}
 		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-		go Run(ctx, repo, sender, nil, logger)
+		go Run(ctx, repo, &testSender{}, nil, logger)
 
 		time.Sleep(2*time.Second - time.Nanosecond)
 		synctest.Wait()
-		if sender.calls != 0 {
-			t.Fatal("worker sent a reminder before its deadline")
+		state, err := repo.Read()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(state.Events) != 0 {
+			t.Fatal("worker queued a reminder before its deadline")
 		}
 		time.Sleep(time.Nanosecond)
 		synctest.Wait()
-		if !slices.Equal(sender.kinds, []string{domain.TelegramReminder}) {
+		state, err = repo.Read()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(state.Events) != 1 || state.Events[0].Kind != domain.TelegramReminder || state.Events[0].Status != "sent" {
 			t.Fatal("worker did not wake and send the reminder at its deadline")
 		}
 	})
