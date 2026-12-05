@@ -28,7 +28,7 @@
   border-radius: 0 0 50% 50%;
 }
 .winter-light {
-  --bulb: #d5bf89;
+  --bulb: #eac878;
   position: relative;
   margin-top: 29px;
   width: 6px;
@@ -49,7 +49,8 @@
 .winter-light:first-child, .winter-light:last-child { margin-top: 13px; }
 .winter-light:nth-child(2), .winter-light:nth-last-child(2) { margin-top: 21px; }
 .winter-light:nth-child(3), .winter-light:nth-last-child(3) { margin-top: 26px; }
-[data-theme="dark"] .winter-light { --bulb:#decba1; }
+.winter-light:nth-child(3n + 2) { --bulb: #9acdc0; }
+.winter-light:nth-child(3n + 3) { --bulb: #d5b6e4; }
 .winter-flake, .winter-flake-small { position: absolute; color:var(--muted);opacity:.42;transform:rotate(-12deg); }
 .winter-flake { right: 25px; bottom: 15px; }
 .winter-flake-small { right: 61px; bottom: 39px; }

@@ -335,7 +335,11 @@ test('winter preview adds decoration without recoloring cards', async ({ page })
   const original = await color();
   await picker.selectOption('winter');
   await expect(decoration).toHaveCount(1);
-  await expect(decoration.locator('.winter-light')).toHaveCount(9);
+  const bulbs = decoration.locator('.winter-light');
+  await expect(bulbs).toHaveCount(9);
+  expect(await bulbs.evaluateAll((items) =>
+    items.slice(0, 3).map((item) => getComputedStyle(item).backgroundColor)
+  )).toEqual(['rgb(234, 200, 120)', 'rgb(154, 205, 192)', 'rgb(213, 182, 228)']);
   expect(await color()).toBe(original);
   await picker.selectOption('off');
   await expect(decoration).toHaveCount(0);
