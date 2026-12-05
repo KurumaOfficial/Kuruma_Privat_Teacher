@@ -263,7 +263,7 @@ test('lesson description and theme follow locale, Oslo time and manual preferenc
   });
   expect(headingFont.loaded).toBe(true);
   expect(headingFont.family).toContain('e-Ukraine');
-  await expect(about.getByText('Від 9 до 50 років')).toBeVisible();
+  await expect(about.getByText('Від 9 до 30 років')).toBeVisible();
   await expect(about.getByText('Бажано мати свій, але почати можна й без нього.')).toBeVisible();
   await expect(html).toHaveAttribute('data-theme', 'light');
   await expect(logo).toHaveAttribute('src', '/brand/kuruma-logo.svg');
@@ -356,7 +356,7 @@ test('theme menu supports arrow keys, escape, tab and click outside', async ({ p
   await expect(menu).toBeHidden();
   await expect(page.locator('.language-trigger')).toBeFocused();
   await theme.click();
-  await page.getByText('Від 9 до 50 років').click();
+  await page.getByText('Від 9 до 30 років').click();
   await expect(menu).toBeHidden();
 });
 
