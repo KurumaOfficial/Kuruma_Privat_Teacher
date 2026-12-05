@@ -1,13 +1,33 @@
-import { CalendarDays, ClipboardCheck, Clock, Tag } from 'lucide-react';
-import { Brand, LanguagePicker, useLocale } from './ui';
+import { CalendarDays, ClipboardCheck, Clock, Laptop, SlidersHorizontal, Tag, UsersRound } from 'lucide-react';
+import { Brand, LanguagePicker, ThemePicker, useLocale } from './ui';
 import { lessonPrice } from './i18n';
 import { WinterDecor } from './season';
 
 export function Header() {
   return <header className="top"><div className="wrap top-inner">
     <Brand/>
-    <div className="top-tools"><LanguagePicker/></div>
+    <div className="top-tools"><ThemePicker/><LanguagePicker/></div>
   </div></header>;
+}
+
+export function AboutLessons() {
+  const { t } = useLocale();
+  return <section className="panel lesson-about" aria-labelledby="lesson-about-title">
+    <div>
+      <h2 id="lesson-about-title">{t('aboutTitle')}</h2>
+      <p>{t('aboutDescription')}</p>
+    </div>
+    <ul className="lesson-facts">
+      {([
+        ['aboutAge', 'aboutAgeDetail', UsersRound],
+        ['aboutIndividual', 'aboutIndividualDetail', SlidersHorizontal],
+        ['aboutLaptop', 'aboutLaptopDetail', Laptop],
+      ] as const).map(([title, detail, Icon]) => <li key={title}>
+        <span className="lesson-fact-icon"><Icon size={18} aria-hidden="true"/></span>
+        <div><strong>{t(title)}</strong><p>{t(detail)}</p></div>
+      </li>)}
+    </ul>
+  </section>;
 }
 
 export function Overview({ count, winter }: { count?: number; winter: boolean }) {

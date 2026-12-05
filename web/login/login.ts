@@ -1,5 +1,6 @@
 import { APIError, json, message } from '../src/http';
 import { langText, readLang, setDocumentLang, type TextKey } from '../src/i18n';
+import '../src/theme';
 import { loginText, type LoginKey } from './messages';
 import '../src/common.css';
 import './login.css';

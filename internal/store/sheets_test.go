@@ -47,8 +47,25 @@ func (m *mockSheets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				if area == "A2:C2" && len(rows) > 1 {
 					rows = rows[1:2]
 				}
-				if area == "A1:N1" && len(rows) > 0 {
-					rows = rows[:1]
+				if len(rows) > 0 {
+					switch area {
+					case "A1:N1":
+						rows = [][]string{rows[0][:min(len(rows[0]), 14)]}
+					case "A1:P1":
+						rows = [][]string{rows[0][:min(len(rows[0]), 16)]}
+					case "O:Q", "Q:Q":
+						start := 14
+						if area == "Q:Q" {
+							start = 16
+						}
+						var extra [][]string
+						for _, row := range rows {
+							if len(row) > start && strings.TrimSpace(strings.Join(row[start:], "")) != "" {
+								extra = append(extra, row[start:])
+							}
+						}
+						rows = extra
+					}
 				}
 				if m.failure == "offline" {
 					w.WriteHeader(503)
@@ -176,7 +193,19 @@ func (m *mockSheets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte("{}"))
 }
 
-func TestSheetsContactMigrationPreservesLegacyRows(t *testing.T) {
+func TestSheetsMigrationPreservesLegacyRows(t *testing.T) {
+	for _, old := range []struct {
+		schema  string
+		columns int
+	}{{"kuruma-v1", 14}, {"kuruma-v2", 16}} {
+		t.Run(old.schema, func(t *testing.T) {
+			testMigration(t, old.schema, old.columns)
+		})
+	}
+}
+
+func testMigration(t *testing.T, oldSchema string, oldColumns int) {
+	t.Helper()
 	google := &mockSheets{tabs: make(map[int]mockTab)}
 	host := httptest.NewServer(google)
 	defer host.Close()
@@ -192,30 +221,55 @@ func TestSheetsContactMigrationPreservesLegacyRows(t *testing.T) {
 	}
 	start := time.Date(2027, 3, 26, 16, 30, 0, 0, time.UTC)
 	input := domain.BookingInput{Date: "2027-03-26", Time: "17:30", Name: "Legacy", Email: "legacy@example.com"}
+	if oldColumns == 16 {
+		input.Phone = "+4740012345"
+		input.Mode = "online"
+	}
 	b := domain.Booking{ID: strings.Repeat("a", 64), CalendarToken: strings.Repeat("c", 48), StartAt: start, EndAt: start.Add(time.Hour),
 		CreatedAt: start.Add(-10 * time.Hour), Status: "confirmed", BookingInput: input, PayloadHash: domain.PayloadHash(input)}
 	google.mu.Lock()
 	marker := google.tabs[ids[meta]]
-	marker.Rows[1][0] = previousSchema
+	marker.Rows[1][0] = oldSchema
 	tab := google.tabs[ids[bookings]]
-	tab.Columns = 14
-	tab.Rows = [][]string{slices.Clone(headers[bookings][:14]), bookingRow(b)[:14]}
+	tab.Columns = oldColumns
+	if oldSchema == "kuruma-v2" {
+		tab.Columns = 17 // An existing empty column can be reused.
+	}
+	tab.Rows = [][]string{slices.Clone(headers[bookings][:oldColumns]), bookingRow(b)[:oldColumns]}
 	google.tabs[ids[bookings]] = tab
 	google.failure = "lost"
 	google.mu.Unlock()
-	if err := api.bootstrap(ctx); err != nil {
-		t.Fatal(err)
-	}
-	loaded, err := api.load(ctx, ids)
+	repo, err := OpenSheets(ctx, api)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(loaded.state.Bookings) != 1 || loaded.state.Bookings[0] != b {
+	loaded, err := repo.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.Bookings) != 1 || loaded.Bookings[0] != b {
 		t.Fatal("legacy booking changed during migration")
+	}
+	_, err = repo.Update(ctx, func(state *domain.State) (bool, error) {
+		booking := &state.Bookings[0]
+		booking.Lang = "uk"
+		booking.Status, booking.CancelledAt = "cancelled", start.Add(-time.Hour)
+		state.Events = append(state.Events, domain.Event{
+			ID: booking.ID + ":email_cancellation", BookingID: booking.ID, Kind: "email_cancellation",
+			Status: "sent", Attempts: 1, UpdatedAt: booking.CancelledAt,
+		})
+		return true, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	roundTrip, err := api.load(ctx, ids)
+	if err != nil || roundTrip.state.Bookings[0].Lang != "uk" || roundTrip.state.Events[0].Kind != "email_cancellation" {
+		t.Fatalf("new language or cancellation event was lost: %v", err)
 	}
 	google.mu.Lock()
 	defer google.mu.Unlock()
-	if google.tabs[ids[bookings]].Columns != 16 {
+	if google.tabs[ids[bookings]].Columns != len(headers[bookings]) {
 		t.Fatal("missing migrated columns")
 	}
 }

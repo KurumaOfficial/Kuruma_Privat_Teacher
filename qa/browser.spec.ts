@@ -85,9 +85,11 @@ test('live booking, focus, calendar export, protected admin, weekly, blocking, C
   await expect(page.getByLabel('Ваше имя *')).toBeFocused();
   await expect(page.getByLabel('Тема занятия (необязательно)')).toHaveCount(0);
   await enterBooking(page, 'Ученик QA');
-  await page.getByText('Электронная почта для подтверждения (необязательно)').click();
+  await page.getByText('Почта для подтверждения и отмены записи (необязательно)').click();
   await page.getByLabel('Email', { exact: true }).fill('student@example.test');
+  const posted = page.waitForRequest((req) => req.method() === 'POST' && req.url().endsWith('/api/v1/bookings'));
   await page.getByRole('button', { name: 'Подтвердить запись' }).click();
+  expect((await posted).postDataJSON().lang).toBe('ru');
   await expect(page.getByRole('heading', { name: 'Запись создана' })).toBeFocused();
   const calendar = page.getByRole('link', { name: 'Добавить в календарь (.ics)' });
   const exportResponse = await page.request.get((await calendar.getAttribute('href'))!);
@@ -142,6 +144,41 @@ test('live booking, focus, calendar export, protected admin, weekly, blocking, C
   await page.getByRole('button', { name: 'Выйти' }).click();
   await expect(page.getByRole('heading', { name: 'Вход владельца' })).toBeVisible();
   expect((await page.request.get(privateSource!)).status()).toBe(404);
+});
+
+test('lesson description and theme follow locale, Oslo time and manual preference', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.clock.install({ time: new Date('2027-03-26T21:59:58Z') });
+  await page.goto('/?lang=uk');
+  const html = page.locator('html');
+  const about = page.getByRole('region', { name: 'Уроки програмування з нуля' });
+  await expect(about.getByText('Від 9 до 50 років')).toBeVisible();
+  await expect(about.getByText('Бажано мати свій, але почати можна й без нього.')).toBeVisible();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await page.clock.fastForward(3_000);
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'kuruma-dark.png'), fullPage: true });
+  const theme = page.getByRole('combobox', { name: 'Тема оформлення' });
+  await theme.selectOption('light');
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(theme).toHaveValue('light');
+  await theme.selectOption('auto');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await page.clock.setFixedTime(new Date('2027-03-27T06:00:00Z'));
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await theme.selectOption('dark');
+  await page.getByRole('button', { name: 'РУС' }).click();
+  await expect(page.getByRole('region', { name: 'Уроки программирования с нуля' })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 740 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'kuruma-dark-mobile.png'), fullPage: true });
+  await login(page);
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test('booking network retry reuses the request key and handles a stale slot', async ({ page, request }) => {

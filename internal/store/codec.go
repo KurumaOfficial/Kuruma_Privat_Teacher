@@ -28,7 +28,7 @@ func validHex(s string, n int) bool {
 	return err == nil && len(s) == n
 }
 func bookingRow(b domain.Booking) []string {
-	return []string{b.ID, b.Date, b.Time, timestamp(b.StartAt), timestamp(b.EndAt), b.Name, b.Email, b.Topic, b.Note, b.Status, timestamp(b.CreatedAt), timestamp(b.CancelledAt), b.PayloadHash, b.CalendarToken, b.Phone, b.Mode}
+	return []string{b.ID, b.Date, b.Time, timestamp(b.StartAt), timestamp(b.EndAt), b.Name, b.Email, b.Topic, b.Note, b.Status, timestamp(b.CreatedAt), timestamp(b.CancelledAt), b.PayloadHash, b.CalendarToken, b.Phone, b.Mode, b.Lang}
 }
 func blockRow(b domain.Block) []string {
 	return []string{b.Date, b.Reason, strconv.FormatBool(b.Active), timestamp(b.UpdatedAt)}
@@ -103,15 +103,18 @@ func parseState(groups [][][]string) (version, error) {
 }
 func parseBooking(row []string) (domain.Booking, error) {
 	var b domain.Booking
-	if len(row) < 14 || len(row) > 16 || !validHex(row[0], 64) || !validHex(row[12], 64) || !validHex(row[13], 48) {
+	if len(row) < 14 || len(row) > len(headers[bookings]) || !validHex(row[0], 64) || !validHex(row[12], 64) || !validHex(row[13], 48) {
 		return b, errSchema
 	}
 	input := domain.BookingInput{Date: row[1], Time: row[2], Name: row[5], Email: row[6], Topic: row[7], Note: row[8]}
 	if len(row) >= 15 {
 		input.Phone = row[14]
 	}
-	if len(row) == 16 {
+	if len(row) >= 16 {
 		input.Mode = row[15]
+	}
+	if len(row) == 17 {
+		input.Lang = row[16]
 	}
 	if err := input.Normalize(); err != nil {
 		return b, errSchema
@@ -132,7 +135,7 @@ func parseBooking(row []string) (domain.Booking, error) {
 }
 func parseEvent(row []string) (domain.Event, error) {
 	var e domain.Event
-	if len(row) != 7 || !slices.Contains([]string{"email_confirmation", "telegram_booking", "telegram_cancellation"}, row[2]) {
+	if len(row) != 7 || !slices.Contains([]string{"email_confirmation", "email_cancellation", "telegram_booking", "telegram_cancellation"}, row[2]) {
 		return e, errSchema
 	}
 	if !slices.Contains([]string{"pending", "sent", "failed", "disabled"}, row[3]) {

@@ -80,7 +80,7 @@ func run(args []string) error {
 		if err := store.Bootstrap(ctx, os.Getenv("GOOGLE_SPREADSHEET_ID")); err != nil {
 			return err
 		}
-		fmt.Println("Google Sheets schema kuruma-v2 verified.")
+		fmt.Println("Google Sheets schema " + store.Schema + " verified.")
 		return nil
 	case "telegram-chat":
 		token := os.Getenv("TELEGRAM_BOT_TOKEN")

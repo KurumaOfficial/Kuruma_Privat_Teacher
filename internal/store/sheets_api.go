@@ -21,8 +21,7 @@ import (
 )
 
 const sheetsScope = "https://www.googleapis.com/auth/spreadsheets"
-const schema = "kuruma-v2"
-const previousSchema = "kuruma-v1"
+const Schema = "kuruma-v3"
 const guardPrefix = "_KT_revision_"
 const maxGuard = 2147483646
 const gridStep = 1000
@@ -32,7 +31,7 @@ var errSchema = errors.New("spreadsheet schema or data invalid; run bootstrap on
 var headers = [][]string{
 	{"schema", "writer_fence", "last_commit"},
 	{"weekday", "times"},
-	{"id", "date", "time", "start_utc", "end_utc", "name", "email", "topic", "note", "status", "created_utc", "cancelled_utc", "payload_sha256", "calendar_token", "phone", "lesson_mode"},
+	{"id", "date", "time", "start_utc", "end_utc", "name", "email", "topic", "note", "status", "created_utc", "cancelled_utc", "payload_sha256", "calendar_token", "phone", "lesson_mode", "lang"},
 	{"date", "reason", "active", "updated_utc"},
 	{"id", "booking_id", "kind", "status", "attempts", "next_utc", "updated_utc"},
 }
@@ -192,7 +191,7 @@ func (s *sheetsAPI) marker(ctx context.Context) (int, string, error) {
 	return parseMarker(groups[0])
 }
 func parseMarker(rows [][]string) (int, string, error) {
-	return parseSchemaMarker(rows, schema)
+	return parseSchemaMarker(rows, Schema)
 }
 func parseSchemaMarker(rows [][]string, expected string) (int, string, error) {
 	if len(rows) != 1 || len(rows[0]) != 3 || rows[0][0] != expected {
@@ -235,16 +234,12 @@ func (s *sheetsAPI) bootstrap(ctx context.Context) error {
 	}
 	found := make(map[string]bool)
 	used := make(map[int]bool)
-	var bookingColumns int
 	for _, item := range existing {
 		if strings.HasPrefix(item.Properties.Title, guardPrefix) {
 			found[guardPrefix] = true
 		}
 		found[item.Properties.Title] = true
 		used[item.Properties.ID] = true
-		if item.Properties.Title == names[bookings] {
-			bookingColumns = item.Properties.Grid.Columns
-		}
 	}
 	installed := 0
 	for _, name := range names {
@@ -257,12 +252,8 @@ func (s *sheetsAPI) bootstrap(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		groups, err := s.values(ctx, []string{"KT_Meta!A2:C2"})
-		if err != nil {
+		if err := s.upgradeBookingSchema(ctx, ids); err != nil {
 			return err
-		}
-		if guard, _, legacyErr := parseSchemaMarker(groups[0], previousSchema); legacyErr == nil {
-			return s.migrateContacts(ctx, ids, guard, bookingColumns)
 		}
 		_, err = s.load(ctx, ids)
 		return err
@@ -292,7 +283,7 @@ func (s *sheetsAPI) bootstrap(ctx context.Context) error {
 		req = append(req, addSheet(id, name, len(headers[i]), gridStep, false), updateRow(id, 0, headers[i]))
 	}
 	req = append(req, addSheet(guard, guardTitle(guard), 1, 1, true))
-	req = append(req, updateRow(ids[meta], 1, []string{schema, strconv.Itoa(guard), domain.RandomToken(16)}))
+	req = append(req, updateRow(ids[meta], 1, []string{Schema, strconv.Itoa(guard), domain.RandomToken(16)}))
 	for day, slots := range domain.DefaultWeekly() {
 		req = append(req, updateRow(ids[weekly], day+1, []string{strconv.Itoa(day), strings.Join(slots, ",")}))
 	}
@@ -307,25 +298,61 @@ func (s *sheetsAPI) bootstrap(ctx context.Context) error {
 	return err
 }
 
-func (s *sheetsAPI) migrateContacts(ctx context.Context, ids layout, guard, cols int) error {
-	if guard >= maxGuard || cols < 14 {
+func (s *sheetsAPI) upgradeBookingSchema(ctx context.Context, ids layout) error {
+	groups, err := s.values(ctx, []string{"KT_Meta!A2:C2"})
+	if err != nil {
+		return err
+	}
+	rows := groups[0]
+	if _, _, err := parseMarker(rows); err == nil {
+		return nil
+	}
+	for _, old := range []struct {
+		schema  string
+		columns int
+	}{{"kuruma-v2", 16}, {"kuruma-v1", 14}} {
+		if guard, _, err := parseSchemaMarker(rows, old.schema); err == nil {
+			return s.migrateBookingColumns(ctx, ids, guard, old.columns)
+		}
+	}
+	return errSchema
+}
+
+func (s *sheetsAPI) migrateBookingColumns(ctx context.Context, ids layout, guard, oldColumns int) error {
+	existing, err := s.sheets(ctx)
+	if err != nil {
+		return err
+	}
+	var cols int
+	for _, item := range existing {
+		if item.Properties.ID == ids[bookings] {
+			cols = item.Properties.Grid.Columns
+			break
+		}
+	}
+	if guard >= maxGuard || cols < oldColumns {
 		return errSchema
 	}
-	ranges := []string{"Bookings!A1:N1"}
-	if cols >= 15 {
-		ranges = append(ranges, "Bookings!O:"+column(min(16, cols)))
+	width := len(headers[bookings])
+	ranges := []string{"Bookings!A1:" + column(oldColumns) + "1"}
+	if cols > oldColumns {
+		ranges = append(ranges, "Bookings!"+column(oldColumns+1)+":"+column(min(width, cols)))
 	}
 	rows, err := s.values(ctx, ranges)
 	if err != nil {
 		return err
 	}
-	if len(rows[0]) != 1 || !slices.Equal(rows[0][0], headers[bookings][:14]) || (len(rows) > 1 && len(rows[1]) > 0) {
+	if len(rows[0]) != 1 || !slices.Equal(rows[0][0], headers[bookings][:oldColumns]) || (len(rows) > 1 && len(rows[1]) > 0) {
+		// Another writer may have completed the migration after we read the marker.
+		if _, _, err := s.marker(ctx); err == nil {
+			return nil
+		}
 		return errSchema
 	}
 	req := guardRequests(ids, guard, version{guard: guard + 1, token: domain.RandomToken(16)})
-	if cols < 16 {
+	if cols < width {
 		req = append(req, fields{"updateSheetProperties": fields{
-			"properties": fields{"sheetId": ids[bookings], "gridProperties": fields{"columnCount": 16}},
+			"properties": fields{"sheetId": ids[bookings], "gridProperties": fields{"columnCount": width}},
 			"fields":     "gridProperties.columnCount",
 		}})
 	}
@@ -344,7 +371,7 @@ func guardRequests(ids layout, oldGuard int, next version) []fields {
 		{"duplicateSheet": fields{"sourceSheetId": oldGuard, "newSheetId": next.guard, "newSheetName": guardTitle(next.guard)}},
 		{"updateSheetProperties": fields{"properties": fields{"sheetId": next.guard, "hidden": true}, "fields": "hidden"}},
 		{"deleteSheet": fields{"sheetId": oldGuard}},
-		updateRow(ids[meta], 1, []string{schema, strconv.Itoa(next.guard), next.token}),
+		updateRow(ids[meta], 1, []string{Schema, strconv.Itoa(next.guard), next.token}),
 	}
 }
 

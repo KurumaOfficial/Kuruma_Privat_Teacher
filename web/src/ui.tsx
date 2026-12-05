@@ -1,5 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Moon, Sun } from 'lucide-react';
 import { langText, readLang, setDocumentLang, type Lang, type TextKey } from './i18n';
+import { getTheme, setTheme, subscribeTheme, themeOptions, type ThemePreference } from './theme';
 
 const Locale = createContext<{ lang: Lang; change: (lang: Lang) => void }>({ lang: 'uk', change: () => undefined });
 export function LanguageProvider({ children }: { children: ReactNode }) {
@@ -27,6 +29,19 @@ export function LanguagePicker() {
       {item === 'uk' ? 'УКР' : 'РУС'}
     </button>)}
   </div>;
+}
+
+export function ThemePicker() {
+  const { t } = useLocale();
+  const theme = useSyncExternalStore(subscribeTheme, getTheme);
+  const options = { auto: 'themeAuto', light: 'themeLight', dark: 'themeDark' } as const;
+  return <label className="theme-picker" title={t('theme')}>
+    <Sun size={17} className="theme-sun" aria-hidden="true"/>
+    <Moon size={17} className="theme-moon" aria-hidden="true"/>
+    <select aria-label={t('theme')} value={theme} onChange={(e) => setTheme(e.target.value as ThemePreference)}>
+      {themeOptions.map((option) => <option key={option} value={option}>{t(options[option])}</option>)}
+    </select>
+  </label>;
 }
 
 export function Modal({ children, busy = false, onClose, sheet = false, labelledBy = 'dlg-title', restoreId }: {

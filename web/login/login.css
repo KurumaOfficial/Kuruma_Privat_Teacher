@@ -9,3 +9,6 @@
 .login-panel .field { margin-bottom: 0; }
 .login-panel .feedback { margin: 0; color: #96374e; }
 .back-home { color: #5c5497; font-size: .9rem; }
+[data-theme="dark"] .login-panel { background:linear-gradient(145deg,#203635,var(--surface) 50%); }
+[data-theme="dark"] .back-home { color:var(--lavender); }
+[data-theme="dark"] .login-panel .feedback { color:var(--rose); }

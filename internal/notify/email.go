@@ -27,45 +27,92 @@ type emailMessage struct {
 	HTML    string
 }
 
-func bookingEmail(b domain.Booking, baseURL string) (emailMessage, error) {
+type emailCopy struct {
+	confirmed, cancelled, confirmation, cancellation string
+	category, hello, reserved, removed, dateTime     string
+	at, duration, online, inPerson, calendar         string
+	schedule, rebook                                 string
+	months                                           [12]string
+}
+
+var bookingEmailCopy = map[string]emailCopy{
+	"ru": {
+		confirmed: "Запись подтверждена", cancelled: "Запись отменена",
+		confirmation: "Подтверждение записи", cancellation: "Отмена записи",
+		category: "Индивидуальные занятия", hello: "Здравствуйте",
+		reserved: "Ваше занятие забронировано.", removed: "Ваше занятие отменено. Вы можете выбрать другое время.",
+		dateTime: "Дата и время", at: "в", duration: "Продолжительность — 60 минут",
+		online: "Онлайн", inPerson: "Очно", calendar: "Добавить в календарь (.ics)",
+		schedule: "Открыть расписание", rebook: "Выбрать другое время",
+		months: [12]string{"января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"},
+	},
+	"uk": {
+		confirmed: "Запис підтверджено", cancelled: "Запис скасовано",
+		confirmation: "Підтвердження запису", cancellation: "Скасування запису",
+		category: "Індивідуальні заняття", hello: "Вітаємо",
+		reserved: "Ваше заняття заброньовано.", removed: "Ваше заняття скасовано. Ви можете обрати інший час.",
+		dateTime: "Дата й час", at: "о", duration: "Тривалість — 60 хвилин",
+		online: "Онлайн", inPerson: "Очно", calendar: "Додати до календаря (.ics)",
+		schedule: "Відкрити розклад", rebook: "Обрати інший час",
+		months: [12]string{"січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"},
+	},
+}
+
+func bookingEmail(b domain.Booking, baseURL string, cancelled bool) (emailMessage, error) {
 	date, err := domain.ParseDate(b.Date)
 	if err != nil {
 		return emailMessage{}, err
 	}
-	months := [...]string{"января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"}
-	content := struct {
-		Date, Time, Mode, Name, CalendarURL, HomeURL string
-	}{
-		Date:        fmt.Sprintf("%d %s %d", date.Day(), months[date.Month()-1], date.Year()),
-		Time:        b.Time,
-		Name:        b.Name,
-		CalendarURL: baseURL + b.CalendarURL(),
-		HomeURL:     baseURL + "/",
+	lang := b.Lang
+	copy, ok := bookingEmailCopy[lang]
+	if !ok {
+		lang, copy = "ru", bookingEmailCopy["ru"]
 	}
+	content := struct {
+		Lang, Subject, Category, Title, Footer, Preheader, Greeting, DateLabel, DateTime string
+		Details, ActionURL, ActionLabel, ScheduleURL, ScheduleLabel                      string
+		Cancelled                                                                        bool
+	}{
+		Lang: lang, Title: copy.confirmed, Category: copy.category, Footer: copy.confirmation,
+		Greeting:  fmt.Sprintf("%s, %s! %s", copy.hello, b.Name, copy.reserved),
+		DateLabel: copy.dateTime, DateTime: fmt.Sprintf("%d %s %d %s %s", date.Day(), copy.months[date.Month()-1], date.Year(), copy.at, b.Time),
+		Details:   "Europe/Oslo · " + copy.duration,
+		ActionURL: baseURL + b.CalendarURL(), ActionLabel: copy.calendar,
+		ScheduleURL: baseURL + "/?lang=" + lang, ScheduleLabel: copy.schedule,
+		Cancelled: cancelled,
+	}
+	if cancelled {
+		content.Title, content.Footer = copy.cancelled, copy.cancellation
+		content.Greeting = fmt.Sprintf("%s, %s! %s", copy.hello, b.Name, copy.removed)
+		content.ActionURL, content.ActionLabel = content.ScheduleURL, copy.rebook
+	}
+	content.Subject = content.Title + " · KURUMA Tutor"
+	content.Preheader = content.Title + " · " + content.DateTime
 	switch b.Mode {
 	case "online":
-		content.Mode = "Онлайн"
+		content.Details += " · " + copy.online
 	case "inperson":
-		content.Mode = "Очно"
+		content.Details += " · " + copy.inPerson
 	}
 	var html bytes.Buffer
 	if err := confirmationTemplate.Execute(&html, content); err != nil {
 		return emailMessage{}, err
 	}
 	lines := []string{
-		"Запись подтверждена · KURUMA Tutor",
+		content.Subject,
 		"",
-		fmt.Sprintf("Здравствуйте, %s! Ваше занятие забронировано.", content.Name),
+		content.Greeting,
 		"",
-		fmt.Sprintf("%s в %s (Europe/Oslo)", content.Date, content.Time),
-		"Продолжительность — 60 минут",
+		content.DateTime,
+		content.Details,
+		"",
+		content.ActionLabel + ": " + content.ActionURL,
 	}
-	if content.Mode != "" {
-		lines = append(lines, "Формат — "+content.Mode)
+	if !cancelled {
+		lines = append(lines, content.ScheduleLabel+": "+content.ScheduleURL)
 	}
-	lines = append(lines, "", "Добавить в календарь: "+content.CalendarURL, "Открыть расписание: "+content.HomeURL)
 	return emailMessage{
-		Subject: "Запись подтверждена · KURUMA Tutor",
+		Subject: content.Subject,
 		Text:    strings.Join(lines, "\n"),
 		HTML:    html.String(),
 	}, nil

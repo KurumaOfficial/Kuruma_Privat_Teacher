@@ -85,7 +85,7 @@ func TestResendSendsHTMLAndTextWithStableIdempotencyKey(t *testing.T) {
 
 func TestConfirmationUsesMultipartAlternativeForSMTP(t *testing.T) {
 	b := emailBooking()
-	email, err := bookingEmail(b, "https://ivankhm.com")
+	email, err := bookingEmail(b, "https://ivankhm.com", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,5 +117,35 @@ func TestConfirmationUsesMultipartAlternativeForSMTP(t *testing.T) {
 	}
 	if _, err := parts.NextPart(); err != io.EOF {
 		t.Fatalf("unexpected third alternative: %v", err)
+	}
+}
+
+func TestLocalizedBookingEmails(t *testing.T) {
+	for _, tc := range []struct {
+		lang, subject, date, action string
+		cancelled                   bool
+	}{
+		{"ru", "Запись подтверждена", "26 марта 2027 в 17:30", "Добавить в календарь", false},
+		{"uk", "Запис підтверджено", "26 березня 2027 о 17:30", "Додати до календаря", false},
+		{"ru", "Запись отменена", "26 марта 2027 в 17:30", "Выбрать другое время", true},
+		{"uk", "Запис скасовано", "26 березня 2027 о 17:30", "Обрати інший час", true},
+	} {
+		t.Run(tc.subject, func(t *testing.T) {
+			b := emailBooking()
+			b.Lang = tc.lang
+			email, err := bookingEmail(b, "https://ivankhm.com", tc.cancelled)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if email.Subject != tc.subject+" · KURUMA Tutor" || !strings.Contains(email.HTML, `lang="`+tc.lang+`"`) {
+				t.Fatalf("unexpected subject or locale: %s", email.Subject)
+			}
+			for _, body := range []string{email.HTML, email.Text} {
+				if !strings.Contains(body, tc.date) || !strings.Contains(body, tc.action) ||
+					!strings.Contains(body, "/?lang="+tc.lang) || strings.Contains(body, b.CalendarURL()) == tc.cancelled {
+					t.Fatal("localized date, action or calendar link is incorrect")
+				}
+			}
+		})
 	}
 }

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { X } from 'lucide-react';
 import { labelDate, osloDate } from '../src/dates';
 import { APIError, json, message } from '../src/http';
-import { Feedback, Brand, LanguagePicker, LanguageProvider, Modal } from '../src/ui';
+import { Feedback, Brand, LanguagePicker, LanguageProvider, Modal, ThemePicker } from '../src/ui';
 import { Blocks, BookingList, Statistics, WeekEditor, useAdminLocale, type Block, type Booking, type Filter, type Summary, type Weekly } from './sections';
 import { adminText, type AdminKey } from './messages';
 import '../src/common.css';
@@ -106,7 +106,7 @@ function Admin() {
   const today = session ? osloDate(new Date(session.now)) : osloDate(new Date());
   return <>
     <header className="top console-header"><div className="wrap top-inner"><Brand/>
-      <div className="top-tools"><LanguagePicker/>{session && <button type="button" className="btn" disabled={busy}
+      <div className="top-tools"><ThemePicker/><LanguagePicker/>{session && <button type="button" className="btn" disabled={busy}
         onClick={() => void act({ method: 'POST', path: '/logout' })}>{a('logout')}</button>}</div>
     </div></header>
     <main className="wrap page">

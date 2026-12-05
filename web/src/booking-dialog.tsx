@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { CalendarPlus, Check, ChevronDown, Copy, MapPin, MessageCircle, Send, Video, X } from 'lucide-react';
 import { labelDate } from './dates';
 import { APIError, json, message } from './http';
-import { lessonPrice } from './i18n';
+import { lessonPrice, type Lang } from './i18n';
 import { Feedback, Modal, useLocale } from './ui';
 
 export type DayTime = { date: string; time: string };
@@ -12,7 +12,7 @@ type Confirmation = {
   calendarUrl: string;
   emailStatus: 'pending' | 'sent' | 'failed' | 'disabled';
 };
-type Draft = DayTime & { name: string; phone: string; mode: Mode; email: string; note: string };
+type Draft = DayTime & { name: string; phone: string; mode: Mode; email: string; note: string; lang: Lang };
 export type Attempt = { key: string; data: Draft };
 const mapURL = 'https://maps.app.goo.gl/Uo837bdpJbj539wZ8';
 const mapEmbed = 'https://www.google.com/maps?q=59.981369%2C12.120114&z=15&output=embed';
@@ -88,7 +88,7 @@ export function BookingDialog({ slot, onClose, onRefresh, attempt, restoreId }: 
     if (busy || conflict) return;
     const data: Draft = {
       ...slot, mode: form.mode, phone: normalizePhone(form.phone), name: form.name.trim(),
-      email: form.email.trim(), note: form.note.trim(),
+      email: form.email.trim(), note: form.note.trim(), lang,
     };
     setValidation(undefined);
     setProblem(undefined);

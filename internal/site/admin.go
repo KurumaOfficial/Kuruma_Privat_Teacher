@@ -50,6 +50,9 @@ func (s *server) cancelBooking(c fiber.Ctx) error {
 		b.Status = "cancelled"
 		b.CancelledAt = now
 		state.Events = append(state.Events, notify.NewEvent(b.ID, "telegram_cancellation", s.cfg.Delivery.Enabled("telegram_cancellation"), now))
+		if b.Email != "" {
+			state.Events = append(state.Events, notify.NewEvent(b.ID, "email_cancellation", s.cfg.Delivery.Enabled("email_cancellation"), now))
+		}
 		changed = true
 		return true, nil
 	})

@@ -73,6 +73,9 @@ func OpenSheets(ctx context.Context, client *sheetsAPI) (*Sheets, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := client.upgradeBookingSchema(ctx, layout); err != nil {
+		return nil, err
+	}
 	s := &Sheets{api: client, layout: layout, gate: make(chan struct{}, 1)}
 	for range 3 {
 		base, err := client.load(ctx, layout)

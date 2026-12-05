@@ -42,7 +42,7 @@ type Delivery struct {
 
 func (d Delivery) Enabled(kind string) bool {
 	switch kind {
-	case "email_confirmation":
+	case "email_confirmation", "email_cancellation":
 		return d.Resend.enabled() || d.SMTP.Address != ""
 	case "telegram_booking", "telegram_cancellation":
 		return d.Telegram.Token != "" && d.Telegram.ChatID != ""
@@ -52,8 +52,8 @@ func (d Delivery) Enabled(kind string) bool {
 }
 func (d Delivery) Send(ctx context.Context, event domain.Event, b domain.Booking) error {
 	switch event.Kind {
-	case "email_confirmation":
-		email, err := bookingEmail(b, d.BaseURL)
+	case "email_confirmation", "email_cancellation":
+		email, err := bookingEmail(b, d.BaseURL, event.Kind == "email_cancellation")
 		if err != nil {
 			return errors.New("email rendering")
 		}
@@ -66,7 +66,23 @@ func (d Delivery) Send(ctx context.Context, event domain.Event, b domain.Booking
 		if event.Kind == "telegram_cancellation" {
 			title = "Запись отменена"
 		}
-		msg := fmt.Sprintf("%s · KURUMA Tutor\n%s, %s (Europe/Oslo)\n%s/admin", title, b.Date, b.Time, d.BaseURL)
+		mode := "Не указан"
+		switch b.Mode {
+		case "online":
+			mode = "Онлайн"
+		case "inperson":
+			mode = "Очно"
+		}
+		lang := "Не указан"
+		switch b.Lang {
+		case "uk":
+			lang = "Украинский"
+		case "ru":
+			lang = "Русский"
+		}
+		start, end := b.StartAt.In(domain.Oslo), b.EndAt.In(domain.Oslo)
+		msg := fmt.Sprintf("%s · KURUMA Tutor\n\nУченик: %s\nЗанятие: %s, %s–%s (Europe/Oslo)\nФормат: %s\nЯзык заявки: %s\nЗапись: %.12s\n\n%s/admin",
+			title, b.Name, start.Format("02.01.2006"), start.Format("15:04"), end.Format("15:04"), mode, lang, b.ID, d.BaseURL)
 		return d.Telegram.call(ctx, "sendMessage", map[string]string{"chat_id": d.Telegram.ChatID, "text": msg}, nil)
 	default:
 		return errors.New("unknown event")
@@ -249,9 +265,12 @@ func deliverOne(ctx context.Context, repo store.Repository, sender Sender, logge
 		result.UpdatedAt = now
 		result.NextAt = time.Time{}
 		result.Status = "disabled"
-		if e.Kind != "email_confirmation" || state.Bookings[i].Status == "confirmed" {
+		booking := state.Bookings[i]
+		statusMatches := (e.Kind != "email_confirmation" || booking.Status == "confirmed") &&
+			(e.Kind != "email_cancellation" || booking.Status == "cancelled")
+		if statusMatches {
 			sendCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-			err := sender.Send(sendCtx, e, state.Bookings[i])
+			err := sender.Send(sendCtx, e, booking)
 			cancel()
 			result.Attempts++
 			result.Status = "sent"

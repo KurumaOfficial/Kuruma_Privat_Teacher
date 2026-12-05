@@ -179,7 +179,8 @@ func TestAdminSessionScheduleAndCancellation(t *testing.T) {
 	requireCode(t, request(t, app, "PUT", "/api/v1/admin/blocks/2027-03-27", `{"reason":"Отпуск"}`, auth), 204)
 	requireCode(t, request(t, app, "POST", "/api/v1/bookings", strings.Replace(validBooking, `"2027-03-26","time":"17:30"`, `"2027-03-27","time":"11:00"`, 1), map[string]string{"Idempotency-Key": "blocked"}), 409)
 	requireCode(t, request(t, app, "DELETE", "/api/v1/admin/blocks/2027-03-27", "", auth), 204)
-	booking := request(t, app, "POST", "/api/v1/bookings", validBooking, map[string]string{"Idempotency-Key": "valid"})
+	localizedBooking := strings.TrimSuffix(validBooking, "}") + `,"lang":"ua"}`
+	booking := request(t, app, "POST", "/api/v1/bookings", localizedBooking, map[string]string{"Idempotency-Key": "valid"})
 	requireCode(t, booking, 201)
 	data := readResponse[domain.Confirmation](t, booking)
 	csv := request(t, app, "GET", "/api/v1/admin/bookings.csv", "", auth)
@@ -196,7 +197,8 @@ func TestAdminSessionScheduleAndCancellation(t *testing.T) {
 		requireCode(t, request(t, app, "POST", "/api/v1/admin/bookings/"+data.Booking.ID+"/cancel", "", auth), 204)
 	}
 	state, _ := repo.Read()
-	if state.Bookings[0].Status != "cancelled" || state.Bookings[0].CancelledAt.IsZero() || len(state.Events) != 3 {
+	if state.Bookings[0].Status != "cancelled" || state.Bookings[0].Lang != "uk" || state.Bookings[0].CancelledAt.IsZero() ||
+		len(state.Events) != 4 || state.Events[3].ID != data.Booking.ID+":email_cancellation" {
 		t.Fatal("missing or duplicate cancellation history")
 	}
 	requireCode(t, request(t, app, "GET", data.CalendarURL, "", nil), 404)

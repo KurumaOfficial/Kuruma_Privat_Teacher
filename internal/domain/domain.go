@@ -90,6 +90,7 @@ type BookingInput struct {
 	Note  string `json:"note"`
 	Phone string `json:"phone,omitempty"`
 	Mode  string `json:"mode,omitempty"`
+	Lang  string `json:"lang,omitempty"`
 }
 
 func (in *BookingInput) Normalize() error {
@@ -122,6 +123,12 @@ func (in *BookingInput) Normalize() error {
 	}
 	if in.Mode != "" && in.Mode != "online" && in.Mode != "inperson" {
 		return Invalid("Выберите формат занятия.")
+	}
+	if in.Lang == "ua" {
+		in.Lang = "uk"
+	}
+	if in.Lang != "" && in.Lang != "uk" && in.Lang != "ru" {
+		return Invalid("Выберите поддерживаемый язык.")
 	}
 	if in.Topic, err = Text(in.Topic, 0, 120, false); err != nil {
 		return Invalid("Тема должна содержать не более 120 символов.")
