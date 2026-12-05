@@ -129,8 +129,8 @@
  .admin-actions { flex-wrap: wrap; }
 }
 @media (max-width: 380px) {
- .console-header .brand { width:114px; }
- .console-header .brand-sub { font-size:.565rem; }
+ .console-header .brand { width:114px; min-width:0; flex-shrink:1; }
+ .console-header .brand-sub { font-size:.565rem; white-space:normal; }
 }
 [data-theme="dark"] .switch.on { background:#377965;border-color:#4e917d; }
 [data-theme="dark"] :is(.linkbtn,.btn.danger:hover) { color:var(--rose); }

@@ -227,9 +227,11 @@ for (const item of [
     const source = record.locator('.record-language b');
     await expect(source).toHaveText(item.name);
     await expect(source).toHaveAttribute('lang', item.lang);
-    await chooseLanguage(page, item.lang === 'en' ? 'Українська' : 'English');
+    const otherLanguage = item.lang === 'en' ? 'uk' : 'en';
+    await chooseLanguage(page, otherLanguage === 'uk' ? 'Українська' : 'English');
+    await expect(page.locator('html')).toHaveAttribute('lang', otherLanguage);
     await expect(source).toHaveText(item.name);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 }
 
