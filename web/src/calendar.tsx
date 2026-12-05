@@ -1,6 +1,6 @@
 import { useMemo, useRef, type KeyboardEvent } from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
-import { asDate, dayNames, labelDate, shift, weekday } from './dates';
+import { dayNames, labelDate, shift, weekday } from './dates';
 import { lessonPrice, type TextKey } from './i18n';
 import { Feedback, useLocale } from './ui';
 
@@ -56,10 +56,17 @@ export function Heatmap({ start, today, days, offset, selected, busy, error, onO
   const lastAllowed = shift(today, 364);
   const numbers = useMemo(() => Array.from({ length: calendarPageDays }, (_, i) => shift(start, i)), [start]);
   const dates = useMemo(() => new Map(days.map((day) => [day.date, day])), [days]);
-  const months = useMemo(() =>
-    Array.from({ length: calendarWeeks }, (_, i) => shift(start, i * 7)).flatMap((date, i, all) =>
-      i === 0 || asDate(date).getUTCMonth() !== asDate(all[i - 1]!).getUTCMonth() ? [{ date, column: i + 1 }] : []),
-  [start]);
+  const months = useMemo(() => {
+    const groups: { date: string; column: number; weeks: number }[] = [];
+    for (let index = 0; index < calendarWeeks; index++) {
+      // Thursday belongs to the month containing most days in this column.
+      const date = numbers[index * 7 + 3]!;
+      const previous = groups.at(-1);
+      if (previous?.date.slice(0, 7) === date.slice(0, 7)) previous.weeks++;
+      else groups.push({ date, column: index + 1, weeks: 1 });
+    }
+    return groups;
+  }, [numbers]);
 
   function navigate(event: KeyboardEvent<HTMLButtonElement>, date: string) {
     const offsets: Record<string, number> = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 };
@@ -83,10 +90,11 @@ export function Heatmap({ start, today, days, offset, selected, busy, error, onO
       {error && <div className="cal-error"><Feedback error>{error}</Feedback><button type="button" className="btn" onClick={onRetry}>{t('retry')}</button></div>}
       <div className="calendar-wrap">
         <div className="heatmap-layout">
-          <div className="days-axis" aria-hidden="true"><span/><span>Пн</span><span/><span>Ср</span><span/><span>Пт</span><span/><span>{lang === 'uk' ? 'Нд' : 'Вс'}</span></div>
-          <div><div className="month-row" aria-hidden="true">
-            {months.map(({ date, column }) => <span key={date} style={{ gridColumn: column }}>{labelDate(date, 'month', lang).replace('.', '')}</span>)}
+          <div className="month-row" aria-hidden="true">
+            {months.map(({ date, column, weeks }) => <span key={date} className={weeks === 1 ? 'short-month' : undefined}
+              style={{ gridColumn: `${column} / span ${weeks}` }}>{labelDate(date, 'month', lang).replace('.', '')}</span>)}
           </div>
+          <div className="days-axis" aria-hidden="true"><span>Пн</span><span/><span>Ср</span><span/><span>Пт</span><span/><span>{lang === 'uk' ? 'Нд' : 'Вс'}</span></div>
           <div className="heatmap" role="group" aria-label={t('days')} aria-busy={busy}>
             {numbers.map((date) => {
               const day = dates.get(date);
@@ -99,7 +107,7 @@ export function Heatmap({ start, today, days, offset, selected, busy, error, onO
                 aria-label={label} title={label} aria-pressed={active} tabIndex={date === (selected || firstAllowed) ? 0 : -1}
                 disabled={!day || date < today || date > lastAllowed} onKeyDown={(event) => navigate(event, date)} onClick={() => onSelect(date)}/>;
             })}
-          </div></div>
+          </div>
         </div>
       </div>
       <span className="mobile-hint">{t('swipe')}</span>

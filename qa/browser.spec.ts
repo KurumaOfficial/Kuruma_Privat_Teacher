@@ -368,6 +368,48 @@ test('winter decoration follows December through February in Oslo', async ({ pag
   }
 });
 
+test('calendar labels align with the grid at a month boundary', async ({ page }) => {
+  await page.route('**/api/v1/health', (route) => route.fulfill({
+    json: { now: '2026-12-05T11:00:00Z', environment: 'benchmark' },
+  }));
+  await page.route('**/api/v1/availability?*', (route) => route.fulfill({ json: { days: [] } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Показати календар на 6 місяців' }).click();
+  const calendar = page.locator('.heatmap-layout');
+  await expect(calendar.locator('.month-row span').first()).toHaveText('груд');
+  await page.evaluate(() => document.fonts.ready);
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const layout = await calendar.evaluate((element) => {
+      const cells = element.querySelectorAll('.cell');
+      const verticalCenter = (item: Element) => {
+        const rect = item.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      };
+      const offsets = Array.from(element.querySelectorAll('.days-axis span')).flatMap((label, index) =>
+        label.textContent ? [Math.abs(verticalCenter(label) - verticalCenter(cells[index]!))] : []);
+      const labelBounds = Array.from(element.querySelectorAll('.month-row span')).map((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return range.getBoundingClientRect();
+      });
+      return {
+        offsets,
+        monthGaps: labelBounds.slice(1).map((bounds, i) => bounds.left - labelBounds[i]!.right),
+        widths: ['.month-row', '.heatmap'].map((selector) => element.querySelector(selector)!.getBoundingClientRect().width),
+      };
+    });
+    expect(Math.max(...layout.offsets)).toBeLessThan(1);
+    expect(Math.min(...layout.monthGaps)).toBeGreaterThan(4);
+    expect(layout.widths[0]).toBe(layout.widths[1]);
+  }
+  const weekdayAxis = calendar.locator('.days-axis');
+  const initialLeft = (await weekdayAxis.boundingBox())!.x;
+  await page.locator('.calendar-wrap').evaluate((element) => { element.scrollLeft = 150; });
+  expect(Math.abs((await weekdayAxis.boundingBox())!.x - initialLeft)).toBeLessThan(3);
+});
+
 for (const width of [1440, 390]) {
   test('selected date is centered and steps one day at a time at ' + width + ' px', async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
